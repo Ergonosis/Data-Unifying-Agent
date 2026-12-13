@@ -3,7 +3,7 @@ import { spawnSync } from 'child_process'
 export let getNpxCmd = () => {
   const isWin = process.platform === 'win32'
   const NPX_CMD_LIST = ['bun x --bun', 'pnpm dlx', 'yarn dlx', 'npm x']
-  let detectedCmd = ''
+  let detectedCmd = NPX_CMD_LIST[NPX_CMD_LIST.length - 1]
 
   for (const npxCmd of NPX_CMD_LIST) {
     try {
@@ -11,18 +11,12 @@ export let getNpxCmd = () => {
       if (isWin && bin !== 'bun') {
         bin += '.cmd'
       }
-
       const result = spawnSync(bin, ['--version'], { encoding: 'utf-8', shell: true })
-
       if (result.status === 0) {
         detectedCmd = npxCmd
         break
       }
     } catch {}
-  }
-
-  if (!detectedCmd) {
-    detectedCmd = NPX_CMD_LIST[NPX_CMD_LIST.length - 1]
   }
 
   getNpxCmd = () => detectedCmd
