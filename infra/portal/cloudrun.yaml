@@ -9,7 +9,9 @@ spec:
     metadata:
       annotations:
         autoscaling.knative.dev/minScale: '0'
-        autoscaling.knative.dev/maxScale: '2'
+        autoscaling.knative.dev/maxScale: '4'
+        run.googleapis.com/scaling-cpu-target: '0.8'
+        run.googleapis.com/scaling-concurrency-target: '0.8'
         run.googleapis.com/network-interfaces: '[{"network":"default","subnetwork":"default"}]'
         run.googleapis.com/vpc-access-egress: private-ranges-only
         run.googleapis.com/container-dependencies: '{"api":["cloud-sql-proxy"]}'
@@ -18,7 +20,7 @@ spec:
         run.googleapis.com/startup-cpu-boost: 'true'
     spec:
       serviceAccountName: extraction-portal-run@auspicious-silo-492102-j6.iam.gserviceaccount.com
-      containerConcurrency: 8
+      containerConcurrency: 32
       timeoutSeconds: 60
       containers:
         - name: api
