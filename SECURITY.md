@@ -202,14 +202,14 @@ Used to sign sessions. Cloud Run injects it from Secret Manager in production. A
 
 Register a **multi-tenant** app registration in Entra ID (“Accounts in any organizational directory”).
 
-Set `MS_REDIRECT_API_PATH` and `MS_GRAPH_REDIRECT_API_PATH` in the root `.env`. The API prepends `PORTAL_URL` from `.env.dev` or `.env.prod` to both paths. Register the resulting full URLs in Entra. Locally, the SSO redirect is `http://localhost:5175/api/auth/callback` through the Vite `/api` proxy, so the session cookie is set on the SPA origin. Portal Vite uses port **5175** (`strictPort`) to avoid clashing with other apps on 5173.
+Set `MS_REDIRECT_API_PATH` and `MS_GRAPH_REDIRECT_API_PATH` in the root `.env`. The API dynamically prepends the incoming request origin (validated against `CORS_ORIGINS`) to both paths. Register the resulting full URLs for every portal domain in Entra. Locally, the SSO redirect is `http://localhost:5175/api/auth/callback` through the Vite `/api` proxy, so the session cookie is set on the SPA origin. Portal Vite uses port **5175** (`strictPort`) to avoid clashing with other apps on 5173.
 
 Required app env vars:
 
 - `EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID` (loaded from the root `.env`, not Secret Manager)
 - `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET` (Secret Manager in production)
 - Optional: `MS_TENANT_ALLOWLIST` (comma-separated tenant IDs; empty = allow any org tenant)
-- Optional: `PORTAL_URL` (default `http://localhost:5175`), `PORTAL_POST_LOGIN_PATH` (default `/connections`)
+- Optional: `PORTAL_POST_LOGIN_PATH` (default `/connections`)
 
 SSO uses authority `https://login.microsoftonline.com/organizations` and scopes `openid profile email`. The portal session stores only `user_id` and `organization_id` — the Microsoft SSO access token is **not** persisted.
 
@@ -236,7 +236,7 @@ uv run python -m tests.integration.verify_portal_plaid
 - `GET /callback` (5/min) exchanges the auth code; Fernet-encrypts access + refresh tokens before DB write; upserts `ms_graph_permissions`.
 - `POST /disconnect` (5/min) deletes credentials **without decrypting** and clears permissions. CSRF required.
 - `GET /status` (15/min) refreshes via MSAL; re-encrypts rotated tokens; sets `reauth_required` on failure. Never returns tokens.
-- Register the full Graph redirect URL (`PORTAL_URL` + the `MS_GRAPH_REDIRECT_API_PATH` path) in the Entra app; locally this is `http://localhost:5175/api/msgraph/callback`.
+- Register the full Graph redirect URL (`<portal-origin>` + `MS_GRAPH_REDIRECT_API_PATH`) for every portal domain in the Entra app; locally this is `http://localhost:5175/api/msgraph/callback`.
 
 ```bash
 uv run python -m tests.integration.verify_portal_msgraph

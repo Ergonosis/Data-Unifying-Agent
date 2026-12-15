@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 
 from src.api.config import Config
+from src.api.origin import get_request_origin
 from src.env import env_bool
 
 
@@ -47,7 +48,7 @@ def grace_days() -> int:
 
 
 def portal_base_url() -> str:
-    return (Config.PORTAL_URL or 'http://localhost:5175').rstrip('/')
+    return get_request_origin()
 
 
 def billing_email_enabled() -> bool:

@@ -27,6 +27,7 @@ export default defineConfig({
         // Flask binds 127.0.0.1 only; `localhost` can resolve to ::1 and ECONNREFUSED.
         target: 'http://127.0.0.1:18080',
         changeOrigin: true,
+        xfwd: true,
         // Keep Set-Cookie on the Vite origin so SSO sessions work in the SPA.
         configure: proxy => {
           proxy.on('proxyRes', proxyRes => {

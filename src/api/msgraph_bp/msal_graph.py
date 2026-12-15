@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from flask import current_app
 
+from src.api.origin import get_request_origin
+
 
 def build_msal_app():
     import msal
@@ -19,7 +21,7 @@ def build_msal_app():
 
 
 def graph_redirect_uri() -> str:
-    return current_app.config['MS_GRAPH_REDIRECT_URI']
+    return f'{get_request_origin()}{current_app.config["MS_GRAPH_REDIRECT_API_PATH"]}'
 
 
 def authorization_url(*, state: str, scopes: list[str], prompt: str | None = None) -> str:

@@ -1,5 +1,7 @@
 # Portal
 
-## Webpage (Firebase) URL
+## Webpage URL
 
-https://ergonosis-extraction-portal.web.app
+https://portal.ergonosis.tech/ (main)
+
+https://ergonosis-extraction-portal.web.app (Firebase URL, backup)
