@@ -55,7 +55,7 @@ def get_request_origin():
     if (headers.get('request.host') or '').split(':')[0] != '127.0.0.1':
         final_ip, final_ip_headers = _get_request_ip()
         logger.info(
-            f'[{LogEvent.GET_REQUEST_ORIGIN.value}] {final_request_origin} from {final_ip}',
+            f'[{LogEvent.GET_REQUEST_ORIGIN.value}] {final_request_origin or "(untrusted host)"} from {final_ip}',
             allowed_origins=allowed_origins,
             parsed_origin=parsed_origin,
             **headers,
