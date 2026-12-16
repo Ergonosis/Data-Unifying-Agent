@@ -10,7 +10,6 @@ from flask import Response, jsonify, session
 from src.api.auth.session_utils import destroy_session
 from src.api.extensions import db
 from src.api.models import User
-from src.api.origin import get_request_origin  # todo: debug
 
 
 def login_required[**P, R](view: Callable[P, R]) -> Callable[P, R | tuple[Response, int]]:
@@ -18,8 +17,6 @@ def login_required[**P, R](view: Callable[P, R]) -> Callable[P, R | tuple[Respon
 
     @wraps(view)
     def wrapped(*args, **kwargs):
-        get_request_origin()  # todo: debug
-
         user_id = session.get('user_id')
         organization_id = session.get('organization_id')
         if not user_id or not organization_id:

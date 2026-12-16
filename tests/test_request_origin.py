@@ -8,7 +8,7 @@ from src.api.auth.msal_client import sso_redirect_uri
 from src.api.auth.session_utils import safe_post_login_url
 from src.api.msgraph_bp.msal_graph import graph_redirect_uri
 from src.api.msgraph_bp.service import portal_post_connect_url
-from src.api.origin import get_request_origin
+from src.api.request_origin import get_request_origin
 from src.billing.settings import portal_base_url
 
 

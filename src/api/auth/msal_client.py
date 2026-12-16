@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from flask import current_app
 
-from src.api.origin import get_request_origin
+from src.api.request_origin import get_request_origin
 
 
 def sso_redirect_uri() -> str:

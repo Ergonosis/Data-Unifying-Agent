@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 
 from src.api.config import Config
-from src.api.origin import get_request_origin
+from src.api.request_origin import get_request_origin
 from src.env import env_bool
 
 

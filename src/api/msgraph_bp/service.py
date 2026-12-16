@@ -423,7 +423,7 @@ def check_status(*, user_id: int, organization_id: int) -> dict:
 
 
 def portal_post_connect_url() -> str:
-    from src.api.origin import get_request_origin
+    from src.api.request_origin import get_request_origin
 
     base = get_request_origin()
     return f'{base}/connections'

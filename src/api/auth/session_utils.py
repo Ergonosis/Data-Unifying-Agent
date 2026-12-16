@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 
 from flask import current_app, session
 
-from src.api.origin import get_request_origin
+from src.api.request_origin import get_request_origin
 
 
 def _delete_store_key(sid: str | None) -> None:
