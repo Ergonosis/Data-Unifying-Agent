@@ -16,6 +16,7 @@ from src.api.extensions import db
 from src.api.middleware import ensure_csrf_token
 from src.api.models import User
 from src.api.rate_limit import auth_callback_limit, auth_login_limit, auth_me_limit, mutation_limit
+from src.api.request_origin import get_request_origin
 
 
 @bp.get('/ping')
@@ -113,9 +114,14 @@ def callback():
 
 @bp.get('/me')
 @auth_me_limit
-@login_required
 def me():
     """Return the logged-in user and organization (no tokens)."""
+    get_request_origin()  # print request origin
+    return _me_authenticated()
+
+
+@login_required
+def _me_authenticated():
     from src.billing.admins import user_is_platform_admin
 
     user = db.session.get(User, session['user_id'])
