@@ -3,6 +3,7 @@
 import logging
 import os
 import sys
+import threading
 
 import structlog
 from flask import Flask, jsonify, request, send_from_directory, session
@@ -16,7 +17,7 @@ from src.api.extensions import db, migrate
 from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
-from src.api.request_origin import get_request_ip, get_request_origin
+from src.api.request_origin import get_google_networks, get_request_ip, get_request_origin
 from src.env import env_config
 
 logger = logging.getLogger(__name__)
@@ -100,6 +101,9 @@ def create_app(config_class=Config):
     app.config['PROPAGATE_EXCEPTIONS'] = False
     _assert_dev_login_safe(app)
     _assert_production_secrets(app)
+
+    if env_config['FLASK_ENV'] == 'production':
+        threading.Thread(target=get_google_networks, daemon=True).start()
 
     @app.before_request
     def _bind_log_context():

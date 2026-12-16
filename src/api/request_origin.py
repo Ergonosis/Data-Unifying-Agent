@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import ipaddress
+import time
+import urllib.request
 from dataclasses import dataclass
 from typing import NotRequired, TypedDict, cast
 
+import msgspec
 from flask import has_request_context, request
 
 from src.api.config import Config
+from src.env import env_config
 from src.log_events import LogEvent
 from src.logger import logger
 
@@ -118,7 +122,11 @@ def _get_request_ip() -> RequestIpInfo:
         if xff_ips:
             if fastly_ip:
                 if _is_valid_ip(fastly_ip) and len(xff_ips) >= 2 and xff_ips[-2] == fastly_ip:
-                    final_ip = fastly_ip
+                    if _is_google_ip(xff_ips[-1]) is False:
+                        suspicious_reason = f'X-Forwarded-For proxy IP ({xff_ips[-1]}) is not in Google IP ranges'
+                        final_ip = xff_ips[-1] if _is_valid_ip(xff_ips[-1]) else request.remote_addr
+                    else:
+                        final_ip = fastly_ip
                 else:
                     suspicious_reason = 'Fastly-Client-IP does not match X-Forwarded-For proxy chain'
                     final_ip = xff_ips[-1] if _is_valid_ip(xff_ips[-1]) else request.remote_addr
@@ -137,7 +145,7 @@ def _get_request_ip() -> RequestIpInfo:
     return result
 
 
-def _is_valid_ip(value: str | None) -> bool:
+def _is_valid_ip(value: str | None):
     if not value:
         return False
     try:
@@ -145,3 +153,48 @@ def _is_valid_ip(value: str | None) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _is_google_ip(value: str | None):
+    if not value:
+        return False
+    try:
+        ip = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    networks = get_google_networks()
+    if networks is None:
+        return True  # Fallback to TRUE if no google networks data
+    return any(ip in net for net in networks)
+
+
+_GOOGLE_IP_RANGES_URL = 'https://www.gstatic.com/ipranges/goog.json'
+_GOOGLE_NETWORKS_TTL_SECONDS = 24 * 60 * 60
+_google_networks_cache: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] | None = None
+_google_networks_expires_at: float = 0.0
+
+
+def get_google_networks():
+    if env_config['FLASK_ENV'] != 'production':
+        return None
+
+    global _google_networks_cache, _google_networks_expires_at
+
+    now = time.monotonic()
+    if _google_networks_cache is not None and now < _google_networks_expires_at:
+        return _google_networks_cache
+
+    try:
+        with urllib.request.urlopen(_GOOGLE_IP_RANGES_URL, timeout=2) as resp:
+            data = msgspec.json.decode(resp.read())
+        nets = tuple(
+            ipaddress.ip_network(cidr)
+            for prefix in data.get('prefixes', [])
+            if (cidr := prefix.get('ipv4Prefix') or prefix.get('ipv6Prefix'))
+        )
+    except Exception:
+        return _google_networks_cache
+
+    _google_networks_cache = nets
+    _google_networks_expires_at = now + _GOOGLE_NETWORKS_TTL_SECONDS
+    return nets
