@@ -122,7 +122,7 @@ def _get_request_ip() -> RequestIpInfo:
         if xff_ips:
             if fastly_ip:
                 if _is_valid_ip(fastly_ip) and len(xff_ips) >= 2 and xff_ips[-2] == fastly_ip:
-                    if _is_google_ip(xff_ips[-1]) is False:
+                    if not _is_google_ip(xff_ips[-1]):
                         suspicious_reason = f'X-Forwarded-For proxy IP ({xff_ips[-1]}) is not in Google IP ranges'
                         final_ip = xff_ips[-1] if _is_valid_ip(xff_ips[-1]) else request.remote_addr
                     else:
