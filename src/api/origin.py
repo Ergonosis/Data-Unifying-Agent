@@ -9,7 +9,7 @@ from src.api.config import Config
 from src.logger import logger
 
 
-def get_request_origin() -> str:
+def get_request_origin():
     """Return the validated request origin (scheme://host), or the primary CORS origin fallback."""
     with bound_contextvars(event='get_request_origin'):  # todo: debug
         raw_origins = Config.CORS_ORIGINS
