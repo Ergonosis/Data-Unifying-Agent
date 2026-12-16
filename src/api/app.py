@@ -16,6 +16,7 @@ from src.api.extensions import db, migrate
 from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
+from src.api.request_origin import get_request_origin
 from src.env import env_config
 
 logger = logging.getLogger(__name__)
@@ -147,6 +148,7 @@ def create_app(config_class=Config):
     @app.get('/api/health')
     @limiter.exempt
     def health():
+        get_request_origin()  # print request origin
         return jsonify(
             {
                 'status': 'ok',
