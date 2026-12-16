@@ -19,57 +19,65 @@ from src.logger import logger
 
 
 def get_request_origin(*, fallback_to_primary_origin: bool = True):
+    allowed_origins = _get_allowed_origins()
+    fallback_origin = allowed_origins[0] if allowed_origins else 'http://localhost:5175'
+
+    final_request_origin: str | None = None
+
     in_request = has_request_context()
     request_attr_key = f'__cached_request_origin__{get_request_origin.__qualname__}'
     if in_request:
-        cached = getattr(request, request_attr_key, None)
-        if cached is not None:
-            return cast(str, cached)
+        cached_origin: str | None = getattr(request, request_attr_key, None)
+        if cached_origin is not None:
+            final_request_origin = cached_origin
 
-    allowed_origins = _get_allowed_origins()
-
-    OriginHeaders = TypedDict(
-        'OriginHeaders',
-        {'X-Forwarded-Host': NotRequired[str], 'X-Forwarded-Proto': NotRequired[str], 'request.host': NotRequired[str]},
-    )
-    headers = cast(
-        OriginHeaders,
-        (
-            {k: request.headers.get(k) for k in ['X-Forwarded-Host', 'X-Forwarded-Proto']}
-            | {'request.host': request.host}
+    if final_request_origin is None:
+        final_request_origin = ''
+        OriginHeaders = TypedDict(
+            'OriginHeaders',
+            {
+                'X-Forwarded-Host': NotRequired[str],
+                'X-Forwarded-Proto': NotRequired[str],
+                'request.host': NotRequired[str],
+            },
         )
-        if in_request
-        else {},
-    )
-
-    final_request_origin = ''
-    parsed_origin: str | None = None
-    if in_request:
-        forwarded_host = (headers.get('X-Forwarded-Host') or '').split(',')[0].strip()
-        host = forwarded_host or (request.host or '').strip()
-        if host:
-            forwarded_proto = (headers.get('X-Forwarded-Proto') or '').split(',')[0].strip().lower()
-            scheme = forwarded_proto if forwarded_proto in {'http', 'https'} else (request.scheme or 'http').lower()
-            parsed_origin = f'{scheme}://{host}'.rstrip('/')
-            if parsed_origin in allowed_origins:
-                final_request_origin = parsed_origin
-
-    # Do not log on GCP internal requests (e.g. liveness probe)
-    if (headers.get('request.host') or '').split(':')[0] != '127.0.0.1':
-        ip_info = _get_request_ip()
-        (logger.warning if ip_info.suspicious_reason else logger.info)(
-            f'[{LogEvent.GET_REQUEST_ORIGIN.value}] {final_request_origin or "(untrusted host)"} from {ip_info.final_ip}{" **SUSPICIOUS!**" if ip_info.suspicious_reason else ""}',
-            allowed_origins=allowed_origins,
-            parsed_origin=parsed_origin,
-            **headers,
-            **ip_info.headers,
-            suspicious_reason=ip_info.suspicious_reason,
+        headers = cast(
+            OriginHeaders,
+            (
+                {k: request.headers.get(k) for k in ['X-Forwarded-Host', 'X-Forwarded-Proto']}
+                | {'request.host': request.host}
+            )
+            if in_request
+            else {},
         )
-    if in_request:
-        setattr(request, request_attr_key, final_request_origin)
+
+        parsed_origin: str | None = None
+        if in_request:
+            forwarded_host = (headers.get('X-Forwarded-Host') or '').split(',')[0].strip()
+            host = forwarded_host or (request.host or '').strip()
+            if host:
+                forwarded_proto = (headers.get('X-Forwarded-Proto') or '').split(',')[0].strip().lower()
+                scheme = forwarded_proto if forwarded_proto in {'http', 'https'} else (request.scheme or 'http').lower()
+                parsed_origin = f'{scheme}://{host}'.rstrip('/')
+                if parsed_origin in allowed_origins:
+                    final_request_origin = parsed_origin
+
+        # Do not log on GCP internal requests (e.g. liveness probe)
+        if (headers.get('request.host') or '').split(':')[0] != '127.0.0.1':
+            ip_info = _get_request_ip()
+            (logger.warning if ip_info.suspicious_reason else logger.info)(
+                f'[{LogEvent.GET_REQUEST_ORIGIN.value}] {final_request_origin or "(untrusted host)"} from {ip_info.final_ip}{" **SUSPICIOUS!**" if ip_info.suspicious_reason else ""}',
+                allowed_origins=allowed_origins,
+                parsed_origin=parsed_origin,
+                **headers,
+                **ip_info.headers,
+                suspicious_reason=ip_info.suspicious_reason,
+            )
+        if in_request:
+            setattr(request, request_attr_key, final_request_origin)
 
     if not final_request_origin and fallback_to_primary_origin:
-        return allowed_origins[0] if allowed_origins else 'http://localhost:5175'
+        return fallback_origin
     return final_request_origin
 
 
