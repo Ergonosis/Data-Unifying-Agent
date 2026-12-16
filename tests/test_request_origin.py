@@ -79,3 +79,14 @@ def test_dynamic_redirect_and_portal_urls():
         assert safe_post_login_url(None) == 'https://ergonosis-extraction-portal.web.app/connections'
         assert portal_post_connect_url() == 'https://ergonosis-extraction-portal.web.app/connections'
         assert portal_base_url() == 'https://ergonosis-extraction-portal.web.app'
+
+
+def test_get_request_origin_no_fallback_and_cache_interaction():
+    app = _make_app()
+    with app.test_request_context(
+        '/api/auth/login',
+        base_url='https://evil.example.com',
+        headers={'X-Forwarded-Host': 'evil.example.com', 'X-Forwarded-Proto': 'https'},
+    ):
+        assert get_request_origin(fallback_to_primary_origin=False) == ''
+        assert get_request_origin() == 'https://portal.ergonosis.tech'

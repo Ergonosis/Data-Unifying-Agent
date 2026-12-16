@@ -5,11 +5,12 @@ from __future__ import annotations
 import ipaddress
 import time
 import urllib.request
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import NotRequired, TypedDict, cast
 
 import msgspec
-from flask import has_request_context, request
+from flask import current_app, has_app_context, has_request_context, request
 
 from src.api.config import Config
 from src.env import env_config
@@ -17,7 +18,7 @@ from src.log_events import LogEvent
 from src.logger import logger
 
 
-def get_request_origin():
+def get_request_origin(*, fallback_to_primary_origin: bool = True):
     in_request = has_request_context()
     request_attr_key = f'__cached_request_origin__{get_request_origin.__qualname__}'
     if in_request:
@@ -25,7 +26,7 @@ def get_request_origin():
         if cached is not None:
             return cast(str, cached)
 
-    allowed_origins = [origin.rstrip('/') for origin in Config.CORS_ORIGINS if origin]
+    allowed_origins = _get_allowed_origins()
 
     OriginHeaders = TypedDict(
         'OriginHeaders',
@@ -53,10 +54,6 @@ def get_request_origin():
             if parsed_origin in allowed_origins:
                 final_request_origin = parsed_origin
 
-    # if not final_request_origin:
-    #     fallback = allowed_origins[0] if allowed_origins else 'http://localhost:5175'
-    #     final_request_origin = fallback
-
     # Do not log on GCP internal requests (e.g. liveness probe)
     if (headers.get('request.host') or '').split(':')[0] != '127.0.0.1':
         ip_info = _get_request_ip()
@@ -71,7 +68,19 @@ def get_request_origin():
     if in_request:
         setattr(request, request_attr_key, final_request_origin)
 
+    if not final_request_origin and fallback_to_primary_origin:
+        return allowed_origins[0] if allowed_origins else 'http://localhost:5175'
     return final_request_origin
+
+
+def _get_allowed_origins():
+    raw_origins: Sequence[str] = Config.CORS_ORIGINS
+    if has_app_context():
+        raw_origins = cast(
+            Sequence[str],
+            current_app.config.get('CORS_ORIGINS') or [],  # pyright: ignore[reportUnknownMemberType]
+        )
+    return [origin.rstrip('/') for origin in raw_origins if origin]
 
 
 def get_request_ip():

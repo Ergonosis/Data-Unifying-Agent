@@ -119,7 +119,9 @@ def create_app(config_class=Config):
         if trace_id and project_id:
             log_context['logging.googleapis.com/trace'] = f'projects/{project_id}/traces/{trace_id}'
         structlog.contextvars.bind_contextvars(**log_context)
-        structlog.contextvars.bind_contextvars(request_origin=get_request_origin(), request_ip=get_request_ip())
+        structlog.contextvars.bind_contextvars(
+            request_origin=get_request_origin(fallback_to_primary_origin=False), request_ip=get_request_ip()
+        )
 
     @app.teardown_request
     def _clear_log_context(exc):
