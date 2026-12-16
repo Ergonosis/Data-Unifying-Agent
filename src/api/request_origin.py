@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ipaddress
+from dataclasses import dataclass
 from typing import NotRequired, TypedDict, cast
 
 from flask import has_request_context, request
@@ -53,62 +55,93 @@ def get_request_origin():
 
     # Do not log on GCP internal requests (e.g. liveness probe)
     if (headers.get('request.host') or '').split(':')[0] != '127.0.0.1':
-        final_ip, final_ip_headers = _get_request_ip()
-        logger.info(
-            f'[{LogEvent.GET_REQUEST_ORIGIN.value}] {final_request_origin or "(untrusted host)"} from {final_ip}',
+        ip_info = _get_request_ip()
+        (logger.warning if ip_info.suspicious_reason else logger.info)(
+            f'[{LogEvent.GET_REQUEST_ORIGIN.value}] {final_request_origin or "(untrusted host)"} from {ip_info.final_ip}{" **SUSPICIOUS!**" if ip_info.suspicious_reason else ""}',
             allowed_origins=allowed_origins,
             parsed_origin=parsed_origin,
             **headers,
-            **final_ip_headers,
+            **ip_info.headers,
+            suspicious_reason=ip_info.suspicious_reason,
         )
     if in_request:
         setattr(request, request_attr_key, final_request_origin)
 
-    get_request_ip()  # print request ip
     return final_request_origin
 
 
 def get_request_ip():
-    final_ip, _ = _get_request_ip()
-    return final_ip
+    return _get_request_ip().final_ip
 
 
-def _get_request_ip():
-    IpHeaders = TypedDict(
-        'IpHeaders',
-        {
-            'Fastly-Client-IP': NotRequired[str],
-            'X-Forwarded-For': NotRequired[str],
-            'request.remote_addr': NotRequired[str],
-        },
-    )
+IpHeaders = TypedDict(
+    'IpHeaders',
+    {
+        'Fastly-Client-IP': NotRequired[str],
+        'X-Forwarded-For': NotRequired[str],
+        'request.remote_addr': NotRequired[str],
+    },
+)
 
+
+@dataclass
+class RequestIpInfo:
+    final_ip: str | None
+    headers: IpHeaders
+    suspicious_reason: str | None = None
+    """If truthy, this request is suspicious (e.g. coming from direct request, not from official webpage)"""
+
+
+def _get_request_ip() -> RequestIpInfo:
     in_request = has_request_context()
     request_attr_key = f'__cached_request_ip__{get_request_ip.__qualname__}'
     if in_request:
-        rv = getattr(request, request_attr_key, (None, None))
-        cached_final_ip = cast(str | None, rv[0])
-        cached_headers = cast(IpHeaders, rv[1])
-        if cached_final_ip is not None:
-            return cached_final_ip, cached_headers
+        cached = getattr(request, request_attr_key, None)
+        if cached is not None:
+            return cast(RequestIpInfo, cached)
 
     headers = cast(
         IpHeaders,
         (
             {k: request.headers.get(k) for k in ['Fastly-Client-IP', 'X-Forwarded-For']}
-            | {'request.remote_addr': request.remote_addr if in_request else None}
+            | {'request.remote_addr': request.remote_addr}
         )
         if in_request
         else {},
     )
 
     final_ip: str | None = None
+    suspicious_reason: str | None = None
     if in_request:
-        final_ip = headers.get('Fastly-Client-IP')
-        if not final_ip:
-            x_forwarded_for = headers.get('X-Forwarded-For') or ''
-            final_ip = x_forwarded_for.split(',')[0].strip() if x_forwarded_for else request.remote_addr
+        xff_ips = [ip.strip() for ip in (headers.get('X-Forwarded-For') or '').split(',') if ip.strip()]
+        fastly_ip = (headers.get('Fastly-Client-IP') or '').strip() or None
+        if xff_ips:
+            if fastly_ip:
+                if _is_valid_ip(fastly_ip) and len(xff_ips) >= 2 and xff_ips[-2] == fastly_ip:
+                    final_ip = fastly_ip
+                else:
+                    suspicious_reason = 'Fastly-Client-IP does not match X-Forwarded-For proxy chain'
+                    final_ip = xff_ips[-1] if _is_valid_ip(xff_ips[-1]) else request.remote_addr
+            else:
+                final_ip = xff_ips[-1] if _is_valid_ip(xff_ips[-1]) else request.remote_addr
+                if len(xff_ips) >= 2 and not _is_valid_ip(xff_ips[0]):
+                    suspicious_reason = 'Invalid IP in X-Forwarded-For'
+        else:
+            if fastly_ip:
+                suspicious_reason = 'Fastly-Client-IP present without X-Forwarded-For'
+            final_ip = request.remote_addr
 
+    result = RequestIpInfo(final_ip=final_ip, headers=headers, suspicious_reason=suspicious_reason)
     if in_request:
-        setattr(request, request_attr_key, (final_ip, headers))
-    return final_ip, headers
+        setattr(request, request_attr_key, result)
+    return result
+
+
+def _is_valid_ip(value: str | None) -> bool:
+    if not value:
+        return False
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
