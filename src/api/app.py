@@ -4,6 +4,7 @@ import logging
 import os
 import sys
 import threading
+from typing import Any
 
 import structlog
 from flask import Flask, jsonify, request, send_from_directory, session
@@ -108,9 +109,16 @@ def create_app(config_class=Config):
     @app.before_request
     def _bind_log_context():
         structlog.contextvars.clear_contextvars()
-        structlog.contextvars.bind_contextvars(
-            route=request.url_rule.rule if request.url_rule is not None else None, user_id=session.get('user_id')
-        )
+        log_context: dict[str, Any] = {
+            'route': request.url_rule.rule if request.url_rule is not None else None,
+            'user_id': session.get('user_id'),
+        }
+        trace_header = request.headers.get('X-Cloud-Trace-Context') or ''
+        trace_id = trace_header.split('/', 1)[0].split(';', 1)[0].strip()
+        project_id = env_config.get('GCP_PROJECT_ID')
+        if trace_id and project_id:
+            log_context['logging.googleapis.com/trace'] = f'projects/{project_id}/traces/{trace_id}'
+        structlog.contextvars.bind_contextvars(**log_context)
         structlog.contextvars.bind_contextvars(request_origin=get_request_origin(), request_ip=get_request_ip())
 
     @app.teardown_request
