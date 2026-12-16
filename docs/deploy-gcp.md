@@ -19,7 +19,7 @@ Same-origin cookies work because Hosting rewrites `/api/**` to Cloud Run and the
 | `infra/portal/Dockerfile`                                        | API-only Python/gunicorn image (no SPA)                      |
 | `infra/portal/cloudrun.yaml`                                     | Cloud Run Service spec (image digest patched by CI)          |
 | `firebase.json`                                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP |
-| `.github/workflows/deploy-portal-backend.yaml`                   | Build, migrate Job, deploy API (WIF)                         |
+| `.github/workflows/deploy-portal-backend.yaml`                   | Build, deploy API (WIF) (migrate Job currently disabled)     |
 | `.github/workflows/deploy-portal-frontend.yaml`                  | Build SPA and deploy Hosting with an explicit project ID     |
 | `deploy/migrate-portal-database.sh` + `deploy/render-sql-job.py` | `flask db upgrade` as a Cloud Run Job (same image digest)    |
 | `deploy/build-portal-local.sh` / `.ps1`                          | Local `portal/dist` build (bun)                              |
