@@ -44,7 +44,6 @@ def ping_mutation():
 @auth_login_limit
 def login():
     """Start Microsoft SSO: redirect browser to Entra authorize URL."""
-    get_request_origin()  # todo: debug
     if not current_app.config.get('EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID') or not current_app.config.get(
         'EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET'
     ):
@@ -118,6 +117,7 @@ def callback():
 @login_required
 def me():
     """Return the logged-in user and organization (no tokens)."""
+    get_request_origin()  # todo: debug
     from src.billing.admins import user_is_platform_admin
 
     user = db.session.get(User, session['user_id'])
