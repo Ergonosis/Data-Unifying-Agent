@@ -18,9 +18,9 @@ COPY --from=uv /uv /uvx /bin/
 COPY pyproject.toml uv.lock uv.toml ./
 RUN uv sync --locked --no-dev --no-install-project
 
-COPY migrations ./migrations
 COPY .env ./.env
 COPY .env.prod ./.env.prod
+COPY migrations ./migrations
 COPY src ./src
 
 RUN useradd --create-home --uid 10001 appuser \

@@ -15,7 +15,6 @@ from src.api.auth.session_utils import destroy_session, regenerate_session, safe
 from src.api.extensions import db
 from src.api.middleware import ensure_csrf_token
 from src.api.models import User
-from src.api.origin import get_request_origin  # todo: debug
 from src.api.rate_limit import auth_callback_limit, auth_login_limit, auth_me_limit, mutation_limit
 
 
@@ -117,7 +116,6 @@ def callback():
 @login_required
 def me():
     """Return the logged-in user and organization (no tokens)."""
-    get_request_origin()  # todo: debug
     from src.billing.admins import user_is_platform_admin
 
     user = db.session.get(User, session['user_id'])
