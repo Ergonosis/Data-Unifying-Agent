@@ -16,6 +16,7 @@ from src.api.extensions import db, migrate
 from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
+from src.api.request_origin import get_request_ip, get_request_origin
 from src.env import env_config
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,7 @@ def create_app(config_class=Config):
         structlog.contextvars.bind_contextvars(
             route=request.url_rule.rule if request.url_rule is not None else None, user_id=session.get('user_id')
         )
+        structlog.contextvars.bind_contextvars(request_origin=get_request_origin(), request_ip=get_request_ip())
 
     @app.teardown_request
     def _clear_log_context(exc):

@@ -22,9 +22,18 @@ def get_request_origin():
     allowed_origins = [origin.rstrip('/') for origin in Config.CORS_ORIGINS if origin]
 
     OriginHeaders = TypedDict(
-        'OriginHeaders', {'X-Forwarded-Host': NotRequired[str], 'X-Forwarded-Proto': NotRequired[str]}
+        'OriginHeaders',
+        {'X-Forwarded-Host': NotRequired[str], 'X-Forwarded-Proto': NotRequired[str], 'request.host': NotRequired[str]},
     )
-    headers = cast(OriginHeaders, {k: request.headers.get(k) for k in ['X-Forwarded-Host', 'X-Forwarded-Proto']})
+    headers = cast(
+        OriginHeaders,
+        (
+            {k: request.headers.get(k) for k in ['X-Forwarded-Host', 'X-Forwarded-Proto']}
+            | {'request.host': request.host}
+        )
+        if in_request
+        else {},
+    )
 
     final_request_origin = ''
     parsed_origin: str | None = None
@@ -38,18 +47,20 @@ def get_request_origin():
             if parsed_origin in allowed_origins:
                 final_request_origin = parsed_origin
 
-    if not final_request_origin:
-        fallback = allowed_origins[0] if allowed_origins else 'http://localhost:5175'
-        final_request_origin = fallback
+    # if not final_request_origin:
+    #     fallback = allowed_origins[0] if allowed_origins else 'http://localhost:5175'
+    #     final_request_origin = fallback
 
-    final_ip, final_ip_headers = _get_request_ip()
-    logger.info(
-        f'[{LogEvent.GET_REQUEST_ORIGIN.name}] {final_request_origin} from {final_ip}',
-        allowed_origins=allowed_origins,
-        parsed_origin=parsed_origin,
-        **headers,
-        **final_ip_headers,
-    )
+    # Do not log on GCP internal requests (e.g. liveness probe)
+    if (headers.get('request.host') or '').split(':')[0] != '127.0.0.1':
+        final_ip, final_ip_headers = _get_request_ip()
+        logger.info(
+            f'[{LogEvent.GET_REQUEST_ORIGIN.value}] {final_request_origin} from {final_ip}',
+            allowed_origins=allowed_origins,
+            parsed_origin=parsed_origin,
+            **headers,
+            **final_ip_headers,
+        )
     if in_request:
         setattr(request, request_attr_key, final_request_origin)
 
@@ -63,7 +74,14 @@ def get_request_ip():
 
 
 def _get_request_ip():
-    IpHeaders = TypedDict('IpHeaders', {'Fastly-Client-IP': NotRequired[str], 'X-Forwarded-For': NotRequired[str]})
+    IpHeaders = TypedDict(
+        'IpHeaders',
+        {
+            'Fastly-Client-IP': NotRequired[str],
+            'X-Forwarded-For': NotRequired[str],
+            'request.remote_addr': NotRequired[str],
+        },
+    )
 
     in_request = has_request_context()
     request_attr_key = f'__cached_request_ip__{get_request_ip.__qualname__}'
@@ -74,7 +92,15 @@ def _get_request_ip():
         if cached_final_ip is not None:
             return cached_final_ip, cached_headers
 
-    headers = cast(IpHeaders, {k: request.headers.get(k) for k in ['Fastly-Client-IP', 'X-Forwarded-For']})
+    headers = cast(
+        IpHeaders,
+        (
+            {k: request.headers.get(k) for k in ['Fastly-Client-IP', 'X-Forwarded-For']}
+            | {'request.remote_addr': request.remote_addr if in_request else None}
+        )
+        if in_request
+        else {},
+    )
 
     final_ip: str | None = None
     if in_request:

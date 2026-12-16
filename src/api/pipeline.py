@@ -135,18 +135,16 @@ def _erg_full_pipeline_handler(method: HTTPMethod, execution_id: UUID | None = N
 @strict_mutation_limit
 @login_required
 def pipeline_start():
-    structlog.contextvars.bind_contextvars(event=LogEvent.PIPELINE_RUN)
-
     response, status_code = _erg_full_pipeline_handler(HTTPMethod.POST)
     exc_info = response.pop('exc_info', None)
 
     if status_code >= 500:
-        logger.error(None, exc_info=exc_info, **response)
+        logger.error(LogEvent.PIPELINE_RUN.value, exc_info=exc_info, **response)
         response = {'error': HTTPStatus(500).phrase}
     elif status_code >= 400:
-        logger.warning(None, exc_info=exc_info, **response)
+        logger.warning(LogEvent.PIPELINE_RUN.value, exc_info=exc_info, **response)
     else:
-        logger.info(None, **response)
+        logger.info(LogEvent.PIPELINE_RUN.value, **response)
 
     return jsonify(response), status_code
 
