@@ -15,7 +15,9 @@ def get_request_origin():
         raw_origins = Config.CORS_ORIGINS
         allowed_origins = [origin.rstrip('/') for origin in raw_origins if origin]
         fallback = allowed_origins[0] if allowed_origins else 'http://localhost:5175'
+        return_value = fallback
 
+        candidate = ''
         if has_request_context():
             forwarded_host = (request.headers.get('X-Forwarded-Host') or '').split(',')[0].strip()
             forwarded_proto = (request.headers.get('X-Forwarded-Proto') or '').split(',')[0].strip().lower()
@@ -23,13 +25,14 @@ def get_request_origin():
             scheme = forwarded_proto if forwarded_proto in {'http', 'https'} else (request.scheme or 'http').lower()
             if host:
                 candidate = f'{scheme}://{host}'.rstrip('/')
-                logger.info(
-                    f'get_request_origin {candidate if candidate in allowed_origins else fallback}',
-                    allowed_origins=allowed_origins,
-                    candidate=candidate,
-                    in_allowed_origins=candidate in allowed_origins,
-                )  # todo: debug
                 if candidate in allowed_origins:
-                    return candidate
+                    return_value = candidate
 
-        return fallback
+        logger.info(
+            f'get_request_origin {return_value}',
+            allowed_origins=allowed_origins,
+            candidate=candidate,
+            candidate_in_allowed_origins=candidate in allowed_origins,
+        )  # todo: debug
+
+        return return_value
