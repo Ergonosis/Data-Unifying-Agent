@@ -6,7 +6,7 @@ import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from flask import current_app, session
+from flask import session
 
 from src.api.audit import audit
 from src.api.crypto import decrypt_token, encrypt_token
@@ -423,7 +423,9 @@ def check_status(*, user_id: int, organization_id: int) -> dict:
 
 
 def portal_post_connect_url() -> str:
-    base = (current_app.config.get('PORTAL_URL') or 'http://localhost:5175').rstrip('/')
+    from src.api.request_origin import get_request_origin
+
+    base = get_request_origin()
     return f'{base}/connections'
 
 

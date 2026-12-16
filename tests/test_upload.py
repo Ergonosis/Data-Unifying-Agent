@@ -3,6 +3,7 @@
 import io
 from http import HTTPStatus
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import msgspec
@@ -71,6 +72,14 @@ def upload_client(monkeypatch: pytest.MonkeyPatch) -> UploadClient:
     storage = MagicMock()
     monkeypatch.setattr(gcs_storage, 'Client', storage)
     return app.test_client(), storage
+
+
+def _upload_logs(capfdbinary: pytest.CaptureFixture[bytes]) -> list[dict[str, Any]]:
+    return [
+        entry
+        for line in capfdbinary.readouterr().out.splitlines()
+        if line and (entry := msgspec.json.decode(line)).get('message') == upload.LogEvent.UPLOAD_CSV.value
+    ]
 
 
 def _sign_in(client: FlaskClient) -> None:
@@ -159,7 +168,7 @@ def test_upload_preserves_canonical_paths_and_metadata_only_audit(
     metadata = msgspec.json.decode(audit.args[0])
     assert metadata.pop('uploaded_at')
     assert metadata == {'user': '1', 'csv_type': csv_type, 'original_filename': 'data.csv', 'row_count': 1}
-    log = msgspec.json.decode(capfdbinary.readouterr().out)
+    [log] = _upload_logs(capfdbinary)
     assert log['message'] == upload.LogEvent.UPLOAD_CSV.value
     assert log['severity'] == 'INFO'
     assert log['route'] == '/api/upload'
@@ -198,7 +207,7 @@ def test_invalid_upload_does_not_write(
     assert response.status_code == 400
     assert response.json == {'error': error_code.value}
     storage.assert_not_called()
-    log = msgspec.json.decode(capfdbinary.readouterr().out)
+    [log] = _upload_logs(capfdbinary)
     assert log['message'] == upload.LogEvent.UPLOAD_CSV.value
     assert log['severity'] == 'WARNING'
     assert log['error'] == error_code.value
@@ -227,7 +236,7 @@ def test_audit_failure_does_not_fail_upload(
 
     assert _post(client).status_code == 200
     assert write.call_count == 2
-    audit_log, completion_log = [msgspec.json.decode(line) for line in capfdbinary.readouterr().out.splitlines()]
+    audit_log, completion_log = _upload_logs(capfdbinary)
     assert audit_log['severity'] == 'ERROR'
     assert audit_log['error'] == upload.ErrorCode.AUDIT_UPLOAD_ERR.value
     assert 'audit write failed' in audit_log['stack_trace']
@@ -246,7 +255,7 @@ def test_storage_failure_does_not_write_audit(
     assert response.status_code == 500
     assert response.json == {'error': HTTPStatus(500).phrase}
     blob.assert_called_once_with('crm/latest.csv')
-    log = msgspec.json.decode(capfdbinary.readouterr().out)
+    [log] = _upload_logs(capfdbinary)
     assert log['severity'] == 'ERROR'
     assert log['error'] == upload.ErrorCode.INTERNAL_UPLOAD_ERR.value
     assert 'private details' in log['stack_trace']

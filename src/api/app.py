@@ -3,6 +3,8 @@
 import logging
 import os
 import sys
+import threading
+from typing import Any
 
 import structlog
 from flask import Flask, jsonify, request, send_from_directory, session
@@ -16,6 +18,7 @@ from src.api.extensions import db, migrate
 from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
+from src.api.request_origin import get_google_networks, get_request_ip, get_request_origin
 from src.env import env_config
 
 logger = logging.getLogger(__name__)
@@ -100,11 +103,24 @@ def create_app(config_class=Config):
     _assert_dev_login_safe(app)
     _assert_production_secrets(app)
 
+    if env_config['FLASK_ENV'] == 'production':
+        threading.Thread(target=get_google_networks, daemon=True).start()
+
     @app.before_request
     def _bind_log_context():
         structlog.contextvars.clear_contextvars()
+        log_context: dict[str, Any] = {
+            'route': request.url_rule.rule if request.url_rule is not None else None,
+            'user_id': session.get('user_id'),
+        }
+        trace_header = request.headers.get('X-Cloud-Trace-Context') or ''
+        trace_id = trace_header.split('/', 1)[0].split(';', 1)[0].strip()
+        project_id = env_config.get('GCP_PROJECT_ID')
+        if trace_id and project_id:
+            log_context['logging.googleapis.com/trace'] = f'projects/{project_id}/traces/{trace_id}'
+        structlog.contextvars.bind_contextvars(**log_context)
         structlog.contextvars.bind_contextvars(
-            route=request.url_rule.rule if request.url_rule is not None else None, user_id=session.get('user_id')
+            request_origin=get_request_origin(fallback_to_primary_origin=False), request_ip=get_request_ip()
         )
 
     @app.teardown_request

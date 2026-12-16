@@ -4,6 +4,13 @@ from __future__ import annotations
 
 from flask import current_app
 
+from src.api.request_origin import get_request_origin
+
+
+def sso_redirect_uri() -> str:
+    """Return the dynamic Entra SSO redirect URI for the current request origin."""
+    return f'{get_request_origin()}{current_app.config["MS_REDIRECT_API_PATH"]}'
+
 
 def build_msal_app():
     """Build an MSAL app for the multi-tenant portal SSO registration."""
@@ -23,9 +30,7 @@ def authorization_url(state: str) -> str:
     """Return the Microsoft authorize URL for the auth-code flow."""
     app = build_msal_app()
     return app.get_authorization_request_url(
-        scopes=list(current_app.config.get('MS_SSO_SCOPES') or ['email']),
-        state=state,
-        redirect_uri=current_app.config['MS_REDIRECT_URI'],
+        scopes=list(current_app.config.get('MS_SSO_SCOPES') or ['email']), state=state, redirect_uri=sso_redirect_uri()
     )
 
 
@@ -33,8 +38,6 @@ def exchange_auth_code(code: str) -> dict:
     """Exchange an authorization code for tokens; returns the MSAL result dict."""
     app = build_msal_app()
     result = app.acquire_token_by_authorization_code(
-        code=code,
-        scopes=list(current_app.config.get('MS_SSO_SCOPES') or ['email']),
-        redirect_uri=current_app.config['MS_REDIRECT_URI'],
+        code=code, scopes=list(current_app.config.get('MS_SSO_SCOPES') or ['email']), redirect_uri=sso_redirect_uri()
     )
     return result or {}

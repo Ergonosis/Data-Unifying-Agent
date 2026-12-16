@@ -122,7 +122,7 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
         )
     except Exception:
         # The CSV is already stored; an audit failure does not undo it.
-        logger.exception(None, error=ErrorCode.AUDIT_UPLOAD_ERR)
+        logger.exception(event=LogEvent.UPLOAD_CSV.value, error=ErrorCode.AUDIT_UPLOAD_ERR)
 
     return f'gs://{_GCS_BUCKET}/{blob_path}'
 
@@ -181,17 +181,15 @@ def _upload_csv() -> tuple[dict[str, Any], int]:
 @strict_mutation_limit
 @login_required
 def upload_csv():
-    structlog.contextvars.bind_contextvars(event=LogEvent.UPLOAD_CSV)
-
     response, status_code = _upload_csv()
     exc_info = response.pop('exc_info', None)
 
     if status_code >= 500:
-        logger.error(None, exc_info=exc_info, **response)
+        logger.error(event=LogEvent.UPLOAD_CSV.value, exc_info=exc_info, **response)
         response = {'error': HTTPStatus(500).phrase}
     elif status_code >= 400:
-        logger.warning(None, exc_info=exc_info, **response)
+        logger.warning(event=LogEvent.UPLOAD_CSV.value, exc_info=exc_info, **response)
     else:
-        logger.info(None, **response)
+        logger.info(event=LogEvent.UPLOAD_CSV.value, **response)
 
     return jsonify(response), status_code

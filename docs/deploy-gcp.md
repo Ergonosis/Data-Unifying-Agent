@@ -19,7 +19,7 @@ Same-origin cookies work because Hosting rewrites `/api/**` to Cloud Run and the
 | `infra/portal/Dockerfile`                                        | API-only Python/gunicorn image (no SPA)                      |
 | `infra/portal/cloudrun.yaml`                                     | Cloud Run Service spec (image digest patched by CI)          |
 | `firebase.json`                                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP |
-| `.github/workflows/deploy-portal-backend.yaml`                   | Build, migrate Job, deploy API (WIF)                         |
+| `.github/workflows/deploy-portal-backend.yaml`                   | Build, deploy API (WIF) (migrate Job currently disabled)     |
 | `.github/workflows/deploy-portal-frontend.yaml`                  | Build SPA and deploy Hosting with an explicit project ID     |
 | `deploy/migrate-portal-database.sh` + `deploy/render-sql-job.py` | `flask db upgrade` as a Cloud Run Job (same image digest)    |
 | `deploy/build-portal-local.sh` / `.ps1`                          | Local `portal/dist` build (bun)                              |
@@ -32,9 +32,8 @@ Create a **new** multi-tenant Microsoft Entra app registration used **only** by 
 
 1. Supported account types: accounts in any organizational directory (multi-tenant), matching authority `https://login.microsoftonline.com/organizations`.
 2. Web redirect URIs:
-   - `https://ergonosis-extraction-portal.web.app/api/auth/callback`
-   - `https://ergonosis-extraction-portal.web.app/api/msgraph/callback`
-   - Local: `http://localhost:5175/api/auth/callback`, `http://localhost:5175/api/msgraph/callback`
+   - `https://[host]/api/auth/callback`
+   - `https://[host]/api/msgraph/callback`
 3. Delegated permissions (admin consent as required): `User.Read`, `Mail.Read`, `Calendars.Read`, `Files.Read`.
 4. Create a client secret for this Portal app only.
 5. Set the non-secret `EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID` in the root `.env`; it is not read from Secret Manager. Store the Portal client secret in the dedicated GCP Secret Manager ID `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`; Cloud Run injects it as the environment variable of the same name. Leave the shared job secrets unchanged.

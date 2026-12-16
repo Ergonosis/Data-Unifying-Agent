@@ -7,6 +7,8 @@ from urllib.parse import urlparse
 
 from flask import current_app, session
 
+from src.api.request_origin import get_request_origin
+
 
 def _delete_store_key(sid: str | None) -> None:
     """Revoke a stored session; backend failure must not look like successful logout."""
@@ -49,7 +51,7 @@ def destroy_session() -> None:
 
 def safe_post_login_url(candidate: str | None) -> str:
     """Return a portal URL only (blocks open redirects)."""
-    portal = (current_app.config.get('PORTAL_URL') or 'http://localhost:5175').rstrip('/')
+    portal = get_request_origin()
     default_path = current_app.config.get('PORTAL_POST_LOGIN_PATH') or '/connections'
     default = f'{portal}{default_path}'
 

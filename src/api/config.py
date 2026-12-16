@@ -34,11 +34,10 @@ class Config:
     # /organizations below, with optional MS_TENANT_ALLOWLIST.
     EXTRACTION_PORTAL_MSGRAPH_TENANT_ID = os.getenv('EXTRACTION_PORTAL_MSGRAPH_TENANT_ID')
     MS_AUTHORITY = os.environ['MS_AUTHORITY']
-    # Both callbacks use the configured portal origin, including the local Vite proxy.
-    PORTAL_URL = os.environ['PORTAL_URL'].rstrip('/')
-    MS_REDIRECT_URI = PORTAL_URL + os.environ['MS_REDIRECT_API_PATH']
+    # Callback paths are combined dynamically with the incoming request origin (validated against CORS_ORIGINS).
+    MS_REDIRECT_API_PATH = os.environ['MS_REDIRECT_API_PATH']
     # Separate redirect for Graph delegated consent (issue #25) — register in Entra.
-    MS_GRAPH_REDIRECT_URI = PORTAL_URL + os.environ['MS_GRAPH_REDIRECT_API_PATH']
+    MS_GRAPH_REDIRECT_API_PATH = os.environ['MS_GRAPH_REDIRECT_API_PATH']
     # Comma-separated Entra tenant IDs; empty = allow any organizational tenant
     MS_TENANT_ALLOWLIST: ClassVar[list[str]] = _env_list(os.getenv('MS_TENANT_ALLOWLIST'))
     # Do not pass openid/profile/offline_access — MSAL adds reserved OIDC scopes itself.
@@ -70,8 +69,8 @@ class Config:
     EXTRACTION_PORTAL_FERNET_PREVIOUS_KEYS: ClassVar[list[str]] = _env_list(
         os.getenv('EXTRACTION_PORTAL_FERNET_PREVIOUS_KEYS')
     )
-    # CORS: portal origin for local Vite dev server
-    CORS_ORIGINS: ClassVar[list[str]] = _env_list(os.environ['CORS_ORIGINS'])
+    # CORS: allowed portal origins
+    CORS_ORIGINS: ClassVar[list[str]] = [origin.rstrip('/') for origin in _env_list(os.environ['CORS_ORIGINS'])]
 
     # Production Cloud Run image: directory of `portal/dist` for same-origin SPA.
     # Empty / missing = API-only (local `flask run` + Vite on :5175).
