@@ -35,7 +35,9 @@ tests/            @jerryc05 @antelda1
 /src/api/pipeline.py                              @jerryc05
 /src/api/request_origin.py                        @jerryc05
 /src/api/upload.py                                @jerryc05
+/src/env.py                                       @jerryc05
 /src/log_events.py                                @jerryc05
+/src/logger.py                                    @jerryc05
 /portal/src/pages/FileUploadPage.tsx              @jerryc05
 /portal/src/components/CsvUploadForm.tsx          @jerryc05
 /portal/src/components/UnificationAuditPanel.tsx  @jerryc05
