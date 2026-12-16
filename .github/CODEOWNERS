@@ -15,7 +15,7 @@
 tests/            @jerryc05 @antelda1
 
 
-# Global config and file-type overrides
+# File-type overrides
 *.lock            @jerryc05
 *.md              @jerryc05 @antelda1
 *.mjs             @jerryc05
