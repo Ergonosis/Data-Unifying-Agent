@@ -1,0 +1,40 @@
+# Default owner for everything not matched by a more specific rule
+*                 @jerryc05 @antelda1
+
+# Directory owners
+/.github/         @jerryc05
+/deploy/          @jerryc05 @antelda1
+/docs/            @jerryc05 @antelda1
+/infra/           @jerryc05
+/migrations/                @antelda1
+/portal/          @jerryc05
+/portal/src                 @antelda1
+/scripts/                   @antelda1
+/src/                       @antelda1
+.vscode/          @jerryc05
+tests/            @jerryc05 @antelda1
+
+
+# Global config and file-type overrides
+*.lock            @jerryc05
+*.md              @jerryc05 @antelda1
+*.mjs             @jerryc05
+.python-version   @jerryc05
+*.toml            @jerryc05
+*.ts              @jerryc05
+*.json            @jerryc05
+*.ts              @jerryc05
+.dockerignore     @jerryc05
+.env*             @jerryc05
+.gitignore        @jerryc05
+.npmrc            @jerryc05
+
+
+# Specific file and path overrides
+/src/api/pipeline.py                              @jerryc05
+/src/api/request_origin.py                        @jerryc05
+/src/api/upload.py                                @jerryc05
+/src/log_events.py                                @jerryc05
+/portal/src/pages/FileUploadPage.tsx              @jerryc05
+/portal/src/components/CsvUploadForm.tsx          @jerryc05
+/portal/src/components/UnificationAuditPanel.tsx  @jerryc05
