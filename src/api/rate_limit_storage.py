@@ -12,6 +12,8 @@ from limits.storage.base import Storage
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from src.api.db_layout import rate_limit_table
+
 
 class PortalPostgresStorage(Storage):
     """Shared fixed-window counters in PostgreSQL."""
@@ -38,16 +40,16 @@ class PortalPostgresStorage(Storage):
 
     def reset(self) -> None:
         with self._engine.begin() as conn:
-            conn.execute(text('DELETE FROM rate_limit_buckets'))
+            conn.execute(text(f'DELETE FROM {rate_limit_table()}'))
 
     def clear(self, key: str) -> None:
         with self._engine.begin() as conn:
-            conn.execute(text('DELETE FROM rate_limit_buckets WHERE key = :key'), {'key': key})
+            conn.execute(text(f'DELETE FROM {rate_limit_table()} WHERE key = :key'), {'key': key})
 
     def get(self, key: str) -> int:
         with self._engine.connect() as conn:
             count = conn.execute(
-                text('SELECT count FROM rate_limit_buckets WHERE key = :key AND expires_at > CURRENT_TIMESTAMP'),
+                text(f'SELECT count FROM {rate_limit_table()} WHERE key = :key AND expires_at > CURRENT_TIMESTAMP'),
                 {'key': key},
             ).scalar_one_or_none()
             return int(count or 0)
@@ -57,7 +59,7 @@ class PortalPostgresStorage(Storage):
             expiry = conn.execute(
                 text(
                     'SELECT EXTRACT(EPOCH FROM COALESCE('
-                    '(SELECT expires_at FROM rate_limit_buckets '
+                    f'(SELECT expires_at FROM {rate_limit_table()} '
                     'WHERE key = :key AND expires_at > CURRENT_TIMESTAMP), CURRENT_TIMESTAMP))'
                 ),
                 {'key': key},
@@ -67,8 +69,8 @@ class PortalPostgresStorage(Storage):
     def incr(self, key: str, expiry: int, amount: int = 1) -> int:
         # Fixed-window: first hit sets expiry; subsequent hits until expiry bump count.
         sql = text(
-            """
-            INSERT INTO rate_limit_buckets (key, count, expires_at)
+            f"""
+            INSERT INTO {rate_limit_table()} (key, count, expires_at)
             VALUES (
                 :key,
                 :amount,
@@ -76,14 +78,14 @@ class PortalPostgresStorage(Storage):
             )
             ON CONFLICT (key) DO UPDATE SET
                 count = CASE
-                    WHEN rate_limit_buckets.expires_at <= CURRENT_TIMESTAMP
+                    WHEN {rate_limit_table()}.expires_at <= CURRENT_TIMESTAMP
                     THEN EXCLUDED.count
-                    ELSE rate_limit_buckets.count + EXCLUDED.count
+                    ELSE {rate_limit_table()}.count + EXCLUDED.count
                 END,
                 expires_at = CASE
-                    WHEN rate_limit_buckets.expires_at <= CURRENT_TIMESTAMP
+                    WHEN {rate_limit_table()}.expires_at <= CURRENT_TIMESTAMP
                     THEN EXCLUDED.expires_at
-                    ELSE rate_limit_buckets.expires_at
+                    ELSE {rate_limit_table()}.expires_at
                 END
             RETURNING count
             """

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from src.api.db_layout import extraction_table_args, org_fk, users_fk
 from src.api.extensions import db
 
 
@@ -16,7 +17,7 @@ class PlatformAdmin(db.Model):
     """Ergonosis staff allowed to use Admin Billing."""
 
     __tablename__ = 'platform_admins'
-    __table_args__ = (
+    __table_args__ = extraction_table_args(
         db.UniqueConstraint('ms_oid', name='uq_platform_admins_ms_oid'),
         db.UniqueConstraint('email', name='uq_platform_admins_email'),
     )
@@ -32,7 +33,7 @@ class OrganizationBilling(db.Model):
     """Per-org commercial terms + Stripe references + entitlement."""
 
     __tablename__ = 'organization_billing'
-    __table_args__ = (
+    __table_args__ = extraction_table_args(
         db.CheckConstraint(
             "status IN ('setup_required', 'active', 'past_due', 'suspended', 'canceled')",
             name='ck_organization_billing_status',
@@ -41,7 +42,7 @@ class OrganizationBilling(db.Model):
     )
 
     id = db.Column(db.Integer, primary_key=True)
-    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, unique=True, index=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey(org_fk()), nullable=False, unique=True, index=True)
 
     stripe_customer_id = db.Column(db.String(255), nullable=True)
     default_payment_method_id = db.Column(db.String(255), nullable=True)
@@ -87,7 +88,7 @@ class BillingUsageLedger(db.Model):
     """Local usage log; idempotency_key maps to Stripe meter event identifier."""
 
     __tablename__ = 'billing_usage_ledger'
-    __table_args__ = (
+    __table_args__ = extraction_table_args(
         db.UniqueConstraint('idempotency_key', name='uq_billing_usage_ledger_idempotency_key'),
         db.Index('ix_billing_usage_ledger_org_meter', 'organization_id', 'meter'),
         db.Index('ix_billing_usage_ledger_outbox', 'stripe_send_status', 'next_attempt_at'),
@@ -97,7 +98,7 @@ class BillingUsageLedger(db.Model):
     )
 
     id = db.Column(db.Integer, primary_key=True)
-    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, index=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey(org_fk()), nullable=False, index=True)
     meter = db.Column(db.String(64), nullable=False)
     quantity = db.Column(db.Integer, nullable=False)
     idempotency_key = db.Column(db.String(255), nullable=False)
@@ -113,6 +114,7 @@ class StripeWebhookEvent(db.Model):
     """Dedupe store for Stripe webhook event ids."""
 
     __tablename__ = 'stripe_webhook_events'
+    __table_args__ = extraction_table_args()
 
     event_id = db.Column(db.String(255), primary_key=True)
     event_type = db.Column(db.String(128), nullable=False)
@@ -123,10 +125,11 @@ class BillingAdminEvent(db.Model):
     """Audit trail for admin billing actions (refunds, plan changes, resume)."""
 
     __tablename__ = 'billing_admin_events'
+    __table_args__ = extraction_table_args()
 
     id = db.Column(db.Integer, primary_key=True)
-    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=True, index=True)
-    actor_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey(org_fk()), nullable=True, index=True)
+    actor_user_id = db.Column(db.Integer, db.ForeignKey(users_fk()), nullable=True)
     action = db.Column(db.String(64), nullable=False)
     detail_json = db.Column(db.JSON, nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
