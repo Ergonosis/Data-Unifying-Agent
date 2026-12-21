@@ -1,4 +1,4 @@
-"""Create local database ergonosis beside portal and apply schema revisions 005-007.
+"""Create local database ergonosis beside portal and apply schema revisions 005-008.
 
 Leaves database portal unchanged. Safe to re-run.
 """

@@ -77,8 +77,8 @@ def check_portal_upgrade_refused() -> None:
 
 def check_ergonosis_schemas() -> None:
     version = psql('ergonosis', 'SELECT version_num FROM alembic_version')
-    if version != '007_rls_and_grants':
-        raise CheckFailed(f'ergonosis alembic expected 007_rls_and_grants, got {version!r}')
+    if version != '008_simplify_unif':
+        raise CheckFailed(f'ergonosis alembic expected 008_simplify_unif, got {version!r}')
     org_schema = psql('ergonosis', "SELECT schemaname FROM pg_tables WHERE tablename = 'organizations'")
     if org_schema != 'core':
         raise CheckFailed(f'ergonosis.organizations expected in core, got {org_schema!r}')
@@ -88,20 +88,47 @@ def check_ergonosis_schemas() -> None:
     unification = psql('ergonosis', "SELECT count(*) FROM pg_tables WHERE schemaname = 'unification'")
     auditing = psql('ergonosis', "SELECT count(*) FROM pg_tables WHERE schemaname = 'auditing'")
     public_tables = psql('ergonosis', "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")
-    if unification != '20':
-        raise CheckFailed(f'expected 20 unification tables, got {unification}')
+    if unification != '16':
+        raise CheckFailed(f'expected 16 unification tables, got {unification}')
     if auditing != '3':
         raise CheckFailed(f'expected 3 auditing tables, got {auditing}')
     if public_tables != 'alembic_version':
         raise CheckFailed(f'ergonosis public schema should only keep alembic_version, got {public_tables!r}')
-    unmatched = psql(
+    expected_tables = (
+        'access_audit_log,bd_accounts,bd_holdings,calendar_events,crm_contacts,deletion_audit,'
+        'emails,entity_links,intent_log,link_feedback,match_exceptions,pipeline_locks,pipeline_runs,'
+        'transactions,user_privacy_events,watermarks'
+    )
+    actual_tables = psql(
+        'ergonosis',
+        "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'unification'",
+    )
+    if actual_tables != expected_tables:
+        raise CheckFailed(f'unexpected unification tables: {actual_tables!r}')
+    dropped = psql(
+        'ergonosis',
+        "SELECT count(*) FROM pg_tables WHERE schemaname = 'unification' AND tablename IN ("
+        "'run_log','run_metrics','watermarks_v2','unmatched_entities','ambiguous_matches',"
+        "'user_consents','user_preferences')",
+    )
+    if dropped != '0':
+        raise CheckFailed(f'replaced unification tables still present: {dropped}')
+    watermark_user = psql(
         'ergonosis',
         "SELECT data_type || ':' || is_nullable || ':' || COALESCE(column_default, '') "
         'FROM information_schema.columns '
-        "WHERE table_schema = 'unification' AND table_name = 'unmatched_entities' AND column_name = 'target_type'",
+        "WHERE table_schema = 'unification' AND table_name = 'watermarks' AND column_name = 'user_id'",
     )
-    if not unmatched.startswith('text:NO:'):
-        raise CheckFailed(f'unmatched_entities.target_type expected TEXT NOT NULL, got {unmatched!r}')
+    if not watermark_user.startswith('text:NO:'):
+        raise CheckFailed(f'watermarks.user_id expected TEXT NOT NULL, got {watermark_user!r}')
+    exception_kind = psql(
+        'ergonosis',
+        "SELECT data_type || ':' || is_nullable "
+        'FROM information_schema.columns '
+        "WHERE table_schema = 'unification' AND table_name = 'match_exceptions' AND column_name = 'exception_kind'",
+    )
+    if exception_kind != 'text:NO':
+        raise CheckFailed(f'match_exceptions.exception_kind expected TEXT NOT NULL, got {exception_kind!r}')
     txn_date = psql(
         'ergonosis',
         'SELECT data_type FROM information_schema.columns '
@@ -109,7 +136,7 @@ def check_ergonosis_schemas() -> None:
     )
     if txn_date != 'date':
         raise CheckFailed(f'transactions.date expected DATE, got {txn_date!r}')
-    print('PASS: ergonosis schemas core/extraction/unification/auditing at revision 007')
+    print('PASS: ergonosis schemas core/extraction/unification/auditing at revision 008')
 
 
 def check_rls() -> None:
