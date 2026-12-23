@@ -31,6 +31,7 @@ Same-origin cookies work because Hosting rewrites `/api/**` to Cloud Run and the
 ## Staging automation & startup migrations
 
 - **Startup migrations (`src/api/startup_migrate.py`)**: On PostgreSQL, `create_app()` runs `alembic upgrade head` once per process under `pg_advisory_lock`, eliminating the need for a blocking pre-deploy Cloud Run migrate Job. If Staging Cloud SQL is asleep at cold start, migration defers safely and runs on the first request after wake-up.
+- **Startup probe (`STARTUP_PROBE_PATH`)**: Defaults to `/api/ready` in `.env` (used by Prod), overridden to `/api/health` in `.env.staging` so Cloud Run cold starts succeed while Staging Cloud SQL is asleep and incoming requests can trigger auto-wake.
 - **Auto-wake (`ENABLE_SQL_AUTO_WAKE`)**: Enabled in `.env.staging` and disabled elsewhere. On `OperationalError`, the backend triggers `activationPolicy=ALWAYS` (debounced by a cooldown window) and returns `503` (`status: "waking_up"`). The frontend (`portal/src/api/client.ts`) polls `/api/ready` and retries automatically.
 - **Idle auto-stop (`scripts/staging_sql_idle_stopper.py`)**: Triggered on a scheduled interval by Cloud Scheduler; sets `activationPolicy=NEVER` when Staging Cloud SQL has remained `RUNNABLE` for at least the configured idle duration (`IDLE_MINUTES`) with zero Cloud Run requests in Cloud Monitoring over that window.
 
