@@ -23,6 +23,9 @@ on:
 
 jobs:
   deploy:
+    permissions:
+      contents: 'read' # Required to checkout the code
+      id-token: 'write' # Required to request the JWT / OIDC token
     uses: ./.github/workflows/_reusable-deploy-portal-backend.yaml
     with:
       app_env: prod
