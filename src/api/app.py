@@ -10,7 +10,7 @@ import structlog
 from flask import Flask, jsonify, request, send_from_directory, session
 from flask_cors import CORS
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 from src.api.config import Config
@@ -19,6 +19,8 @@ from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
 from src.api.request_origin import get_google_networks, get_request_ip, get_request_origin
+from src.api.sql_auto_wake import trigger_sql_auto_wake
+from src.api.startup_migrate import is_migrations_applied, run_startup_migrations
 from src.env import env_config
 
 logger = logging.getLogger(__name__)
@@ -85,6 +87,17 @@ def _register_error_handlers(app: Flask) -> None:
     def _http_error(exc: HTTPException):
         return jsonify({'error': exc.name, 'detail': exc.description}), exc.code
 
+    @app.errorhandler(OperationalError)
+    def _db_operational_error(exc: OperationalError):
+        if trigger_sql_auto_wake():
+            return (
+                jsonify({'status': 'waking_up', 'error': 'Database is waking up', 'retry_after': 60}),
+                503,
+                {'Retry-After': '60'},
+            )
+        logger.exception('Database operational error')
+        return jsonify({'error': 'Internal server error'}), 500
+
     @app.errorhandler(Exception)
     def _unhandled_error(exc: Exception):
         logger.exception('Unhandled server error')
@@ -122,6 +135,8 @@ def create_app(config_class=Config):
         structlog.contextvars.bind_contextvars(
             request_origin=get_request_origin(fallback_to_primary_origin=False), request_ip=get_request_ip()
         )
+        if not is_migrations_applied() and not app.config.get('TESTING') and request.path != '/api/health':
+            run_startup_migrations(app)
 
     @app.teardown_request
     def _clear_log_context(exc):
@@ -179,11 +194,16 @@ def create_app(config_class=Config):
         try:
             with db.engine.connect() as connection:
                 connection.execute(text('SELECT 1'))
+        except OperationalError:
+            if trigger_sql_auto_wake():
+                return jsonify({'status': 'waking_up', 'retry_after': 60}), 503, {'Retry-After': '60'}
+            return jsonify({'status': 'unavailable'}), 503
         except SQLAlchemyError:
             return jsonify({'status': 'unavailable'}), 503
         return jsonify({'status': 'ok'})
 
     _register_portal_static(app)
+    run_startup_migrations(app)
 
     return app
 

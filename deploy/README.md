@@ -1,5 +1,3 @@
 # Deploy tooling
 
-- `migrate-portal-database.sh`: run `flask db upgrade` using the API image digest.
-
-Automatic schema migration in the backend workflow is currently disabled; apply schema changes manually before deploying.
+Database schema migrations run automatically at API startup under PostgreSQL `pg_advisory_lock` (`src/api/startup_migrate.py`), so no separate Cloud Run migration Job is required.

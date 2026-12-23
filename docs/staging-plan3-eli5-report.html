@@ -804,10 +804,10 @@
               fill="#065f46"
               data-i18n="svg_r2"
             >
-              2. 唤醒并迁移
+              2. 启动自动迁移
             </text>
             <text x="320" y="72" text-anchor="middle" font-size="11" fill="#047857" data-i18n="svg_r2_s">
-              确保 SQL 开机 → migrate-staging
+              pg_advisory_lock 防并发
             </text>
 
             <line x1="418" y1="58" x2="453" y2="58" stroke="#475569" stroke-width="2" marker-end="url(#arrow-flow)" />
@@ -879,7 +879,12 @@
                     >（<code>POSTGRES_18</code>、<code>db-f1-micro</code>、<code>us-central1</code>、挂载到
                     <code>default</code> VPC 内网）。
                   </li>
-                  <li>新建数据库 <code>portal</code> 与独立 DB 用户。</li>
+                  <li>
+                    新建数据库 <code>portal</code> 与独立 DB 用户，并在 Secret Manager 新建独立密钥
+                    <code>EXTRACTION_PORTAL_DATABASE_URL_STAGING</code>（通过 <code>cloudrun.yaml</code> 的
+                    <code>__DATABASE_URL_SECRET_PLACEHOLDER__</code> 注入，与 Prod 的
+                    <code>EXTRACTION_PORTAL_DATABASE_URL</code> 隔离）。
+                  </li>
                   <li>
                     新建 Service Account <code>extraction-portal-run-staging</code>（严格遵循
                     <code>&lt;prod&gt;-staging</code> 命名，对应 Prod 的 <code>extraction-portal-run</code>）。
@@ -902,7 +907,11 @@
                 <h4 data-i18n="col_repo">仓库代码 / 配置改动</h4>
                 <ul data-i18n="s1_repo">
                   <li>
-                    已整理环境文件：<code>.env</code>（公共默认，<code>ENABLE_SQL_AUTO_WAKE=false</code>）、<code>.env.dev</code>（本地测试）、<code>.env.staging</code>（云端测试，<code>ENABLE_SQL_AUTO_WAKE=true</code>）、<code>.env.prod</code>（云端线上，<code>ENABLE_SQL_AUTO_WAKE=false</code>）。
+                    <strong>已完成</strong
+                    >：<code>.env</code>（公共默认，<code>ENABLE_SQL_AUTO_WAKE=false</code>）、<code>.env.dev</code>、<code>.env.staging</code>（<code>ENABLE_SQL_AUTO_WAKE=true</code>）、<code>.env.prod</code>、<code>APP_ENV</code>、<code>Dockerfile</code>、<code
+                      >cloudrun.yaml</code
+                    >
+                    及 Reusable CI Workflows。
                   </li>
                 </ul>
               </div>
@@ -986,7 +995,7 @@
             <div class="review-card-head">
               <div class="review-title">
                 <span class="step-badge">STEP 4</span>
-                <h3 data-i18n="s4_title">部署 Staging Cloud Run 与 Migrate Job</h3>
+                <h3 data-i18n="s4_title">部署 Staging Cloud Run（启动自动迁移）</h3>
               </div>
               <span class="impact-pill" data-i18n="impact_names">对 Prod 影响：零影响（独立服务名与 Job 名）</span>
             </div>
@@ -999,20 +1008,18 @@
                     <code>extraction-portal-staging</code>（<code>us-central1</code>、<code>minScale=0</code>、<code
                       >default</code
                     >
-                    VPC、注入 <code>ENABLE_SQL_AUTO_WAKE=true</code>）。
+                    VPC、注入 <code>APP_ENV=staging</code>，自动加载 <code>ENABLE_SQL_AUTO_WAKE=true</code>）。
                   </li>
-                  <li>
-                    新建 Cloud Run Job <code>extraction-portal-migrate-staging</code>，绑定
-                    <code>extraction-portal-sql-staging</code>。
-                  </li>
+                  <li>不再需要独立的 <code>extraction-portal-migrate-staging</code> Cloud Run Job。</li>
                 </ul>
               </div>
               <div class="review-col">
                 <h4 data-i18n="col_repo">仓库代码 / 配置改动</h4>
                 <ul data-i18n="s4_repo">
                   <li>
-                    在 <code>deploy/migrate-portal-database.sh</code> 中增加前置检查：若目标为 staging 且 SQL
-                    处于关机状态，先触发开机并等待 <code>RUNNABLE</code> 再执行迁移。
+                    <strong>已完成</strong>：<code>src/api/startup_migrate.py</code> 在应用启动时通过 PostgreSQL
+                    <code>pg_advisory_lock</code> 自动执行 <code>alembic upgrade</code>；若冷启动时 Staging SQL
+                    休眠则安全跳过，待唤醒后首次请求自动补跑。
                   </li>
                 </ul>
               </div>
@@ -1024,7 +1031,7 @@
             <div class="review-card-head">
               <div class="review-title">
                 <span class="step-badge">STEP 5</span>
-                <h3 data-i18n="s5_title">配置 Firebase Hosting 多站点与端到端验收</h3>
+                <h3 data-i18n="s5_title">配置 Firebase Hosting 占位符部署与端到端验收</h3>
               </div>
               <span class="impact-pill" data-i18n="impact_fb"
                 >对 Prod 影响：仅改写 firebase.json 结构，Prod 路由不变</span
@@ -1041,9 +1048,11 @@
                 <h4 data-i18n="col_repo">仓库代码 / 配置改动</h4>
                 <ul data-i18n="s5_repo">
                   <li>
-                    修改 <code>firebase.json</code>：从单站点对象改为多站点数组（<code>hosting: [...]</code>），保留
-                    <code>ergonosis-extraction-portal</code> → <code>extraction-portal</code>，新增
-                    <code>ergonosis-extraction-portal-staging</code> → <code>extraction-portal-staging</code>。
+                    <strong>已完成</strong>：<code>firebase.json</code> 已改为占位符模式（<code
+                      >__FIREBASE_SITE_PLACEHOLDER__</code
+                    >
+                    / <code>__CLOUD_RUN_SERVICE_PLACEHOLDER__</code>），由前端 Reusable Workflow 按
+                    <code>app_env</code> 自动注入目标站点与后端。
                   </li>
                   <li>
                     验收项：① 关机状态下访问 Staging 触发自动唤醒并成功加载；② 正常读写 Staging 库；③ 闲置 1
@@ -1135,8 +1144,8 @@
             'The deploy script ensures Staging SQL is awake before running migrations, then promotes the <strong>exact same image digest</strong> to Prod.',
           svg_r1: '1. Build Image',
           svg_r1_s: 'Push to ergonosis-extraction',
-          svg_r2: '2. Wake & Migrate',
-          svg_r2_s: 'Ensure SQL up → migrate-staging',
+          svg_r2: '2. Auto-Migrate',
+          svg_r2_s: 'pg_advisory_lock on startup',
           svg_r3: '3. Deploy & Verify',
           svg_r3_s: 'Test Staging frontend + API',
           svg_r4: '4. Promote to Prod',
@@ -1154,9 +1163,9 @@
           impact_fb: 'Prod Impact: firebase.json structure only; Prod route unchanged',
           s1_title: 'Create Staging DB, Dedicated SA & Secrets',
           s1_gcp:
-            '<li>Create Cloud SQL <code>extraction-portal-sql-staging</code> (<code>POSTGRES_18</code>, <code>db-f1-micro</code>, <code>us-central1</code>, private IP in <code>default</code> VPC).</li><li>Create database <code>portal</code> and a dedicated DB user.</li><li>Create Service Account <code>extraction-portal-run-staging</code> (strictly following <code>&lt;prod&gt;-staging</code>, matching <code>extraction-portal-run</code>).</li><li><strong>Resource Access Scope</strong>: ① <strong>Cloud SQL</strong> (<code>roles/cloudsql.client</code> + start/stop scoped to <code>extraction-portal-sql-staging</code>); ② <strong>Secret Manager</strong> (<code>-staging</code> secrets only); ③ <strong>Cloud Workflows</strong> (Prod has <code>roles/workflows.invoker</code>; omit in Staging unless needed).</li><li><strong>Naming Note</strong>: To replace the vague <code>-run</code> suffix in the future, consider <code>extraction-portal-backend</code> / <code>extraction-portal-backend-staging</code> (or <code>-api</code>).</li>',
+            "<li>Create Cloud SQL <code>extraction-portal-sql-staging</code> (<code>POSTGRES_18</code>, <code>db-f1-micro</code>, <code>us-central1</code>, private IP in <code>default</code> VPC).</li><li>Create database <code>portal</code>, a dedicated DB user, and a separate Secret Manager key <code>EXTRACTION_PORTAL_DATABASE_URL_STAGING</code> (injected via <code>__DATABASE_URL_SECRET_PLACEHOLDER__</code> in <code>cloudrun.yaml</code>, isolated from Prod's <code>EXTRACTION_PORTAL_DATABASE_URL</code>).</li><li>Create Service Account <code>extraction-portal-run-staging</code> (strictly following <code>&lt;prod&gt;-staging</code>, matching <code>extraction-portal-run</code>).</li><li><strong>Resource Access Scope</strong>: ① <strong>Cloud SQL</strong> (<code>roles/cloudsql.client</code> + start/stop scoped to <code>extraction-portal-sql-staging</code>); ② <strong>Secret Manager</strong> (<code>-staging</code> secrets only); ③ <strong>Cloud Workflows</strong> (Prod has <code>roles/workflows.invoker</code>; omit in Staging unless needed).</li><li><strong>Naming Note</strong>: To replace the vague <code>-run</code> suffix in the future, consider <code>extraction-portal-backend</code> / <code>extraction-portal-backend-staging</code> (or <code>-api</code>).</li>",
           s1_repo:
-            '<li>Env files organized: <code>.env</code> (shared defaults, <code>ENABLE_SQL_AUTO_WAKE=false</code>), <code>.env.dev</code> (local dev), <code>.env.staging</code> (cloud staging, <code>ENABLE_SQL_AUTO_WAKE=true</code>), <code>.env.prod</code> (cloud prod, <code>ENABLE_SQL_AUTO_WAKE=false</code>).</li>',
+            '<li><strong>Done</strong>: <code>.env</code> (shared defaults, <code>ENABLE_SQL_AUTO_WAKE=false</code>), <code>.env.dev</code>, <code>.env.staging</code> (<code>ENABLE_SQL_AUTO_WAKE=true</code>), <code>.env.prod</code>, <code>APP_ENV</code>, <code>Dockerfile</code>, <code>cloudrun.yaml</code>, and Reusable CI Workflows.</li>',
           s2_title: 'Implement Auto-Wake (Backend Middleware + Frontend Retry)',
           s2_gcp:
             '<li>No new GCP resources; uses the scoped Cloud SQL Admin API <code>instances.patch</code> permission from Step 1.</li>',
@@ -1167,15 +1176,15 @@
             '<li>Create Cloud Run Job <code>staging-sql-idle-stopper</code>.</li><li>Grant <code>roles/monitoring.viewer</code> (read-only request count) and scoped stop permission on Staging SQL.</li><li>Create Cloud Scheduler job (Cron: <code>0 * * * *</code>) to run every 1 hour.</li>',
           s3_repo:
             '<li>Add <code>scripts/staging_sql_idle_stopper.py</code>: verify ① instance is <code>RUNNABLE</code>, ② uptime ≥ 60 min, ③ 0 HTTP requests to <code>extraction-portal-staging</code> in Cloud Monitoring over the past 60 min; if all true, set <code>activationPolicy=NEVER</code>.</li>',
-          s4_title: 'Deploy Staging Cloud Run & Migrate Job',
+          s4_title: 'Deploy Staging Cloud Run (Startup Auto-Migrate)',
           s4_gcp:
-            '<li>Create Cloud Run Service <code>extraction-portal-staging</code> (<code>us-central1</code>, <code>minScale=0</code>, <code>default</code> VPC, <code>ENABLE_SQL_AUTO_WAKE=true</code>).</li><li>Create Cloud Run Job <code>extraction-portal-migrate-staging</code> bound to <code>extraction-portal-sql-staging</code>.</li>',
+            '<li>Create Cloud Run Service <code>extraction-portal-staging</code> (<code>us-central1</code>, <code>minScale=0</code>, <code>default</code> VPC, <code>APP_ENV=staging</code> which loads <code>ENABLE_SQL_AUTO_WAKE=true</code>).</li><li>No separate <code>extraction-portal-migrate-staging</code> Cloud Run Job needed.</li>',
           s4_repo:
-            '<li>Update <code>deploy/migrate-portal-database.sh</code> with a pre-check: if targeting staging and SQL is stopped, wake it and wait until <code>RUNNABLE</code> before migrating.</li>',
-          s5_title: 'Configure Firebase Multi-Site & End-to-End Verification',
+            '<li><strong>Done</strong>: <code>src/api/startup_migrate.py</code> runs <code>alembic upgrade</code> at startup under PostgreSQL <code>pg_advisory_lock</code>; defers cleanly if Staging SQL is asleep and runs on first request after wake-up.</li>',
+          s5_title: 'Configure Firebase Hosting Placeholders & End-to-End Verification',
           s5_gcp: '<li>Create Firebase Hosting site <code>ergonosis-extraction-portal-staging</code>.</li>',
           s5_repo:
-            '<li>Update <code>firebase.json</code> to multi-site array (<code>hosting: [...]</code>), keeping <code>ergonosis-extraction-portal</code> → <code>extraction-portal</code> and adding <code>ergonosis-extraction-portal-staging</code> → <code>extraction-portal-staging</code>.</li><li>Verify: ① sleeping Staging wakes on visit; ② normal CRUD works; ③ auto-stops after 1h idle; ④ Prod is untouched.</li>',
+            '<li><strong>Done</strong>: <code>firebase.json</code> uses placeholders (<code>__FIREBASE_SITE_PLACEHOLDER__</code> / <code>__CLOUD_RUN_SERVICE_PLACEHOLDER__</code>) patched by the frontend Reusable Workflow per <code>app_env</code>.</li><li>Verify: ① sleeping Staging wakes on visit; ② normal CRUD works; ③ auto-stops after 1h idle; ④ Prod is untouched.</li>',
           footer:
             'Generated from live resources in <code>auspicious-silo-492102-j6</code> · Option 3 (Auto-Wake + 1h Idle Auto-Stop)',
         },

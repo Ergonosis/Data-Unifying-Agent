@@ -5,12 +5,23 @@ from typing import Any, Literal, TypedDict, cast
 
 from dotenv import load_dotenv as _load_dotenv
 
+MISSING = sentinel('MISSING')
+
 
 def env_bool(key: str, default: bool = False):
     raw = os.getenv(key)
     if raw is None:
         return default
     return raw.strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
+def env_int(key: str, default: int | MISSING = MISSING):
+    raw = os.getenv(key)
+    if raw is None:
+        if default is not MISSING:
+            return default
+        raise ValueError(f'Expect env var {key} to be an int, but not set')
+    return int(raw.strip())
 
 
 def get_plaid_secret(plaid_env: str | None) -> str | None:
@@ -90,6 +101,7 @@ class EnvConfig(TypedDict):
     GCP_REGION: str
     ENABLE_DEV_LOGIN: bool
     ENABLE_SQL_AUTO_WAKE: bool
+    MIGRATION_ADVISORY_LOCK_ID: int
     ERG_FULL_PIPELINE_WORKFLOW_NAME: str
     FLASK_ENV: Literal['production', 'development']
     APP_ENV: Literal['dev', 'staging', 'prod']
@@ -105,6 +117,9 @@ for key in EnvConfig.__required_keys__:
 
 for key in ['ENABLE_DEV_LOGIN', 'ENABLE_SQL_AUTO_WAKE']:
     env_config[key] = env_bool(key, default=False)
+
+for key in ['MIGRATION_ADVISORY_LOCK_ID']:
+    env_config[key] = env_int(key)
 
 for key in ['SESSION_BACKEND']:
     env_config[key] = cast(str, env_config[key]).strip().lower()

@@ -64,7 +64,7 @@ spec:
             - name: EXTRACTION_PORTAL_DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: EXTRACTION_PORTAL_DATABASE_URL
+                  name: __DATABASE_URL_SECRET_PLACEHOLDER__
                   key: latest
             - name: EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET
               valueFrom:
