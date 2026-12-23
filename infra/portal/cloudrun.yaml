@@ -102,7 +102,7 @@ spec:
               memory: 512Mi
           startupProbe:
             httpGet:
-              path: /api/ready
+              path: __STARTUP_PROBE_PATH_PLACEHOLDER__
               port: 8080
             initialDelaySeconds: 5
             periodSeconds: 5

@@ -36,21 +36,22 @@ def run_startup_migrations(app: Flask) -> bool:
     with _migration_lock:
         if _migrations_applied:
             return True
-        if db.engine.dialect.name != 'postgresql':
-            return False
 
         lock_id = env_config['MIGRATION_ADVISORY_LOCK_ID']
         try:
-            with db.engine.connect() as conn:
-                conn.execute(text('SELECT pg_advisory_lock(:lock_id)'), {'lock_id': lock_id})
-                try:
-                    with app.app_context():
+            with app.app_context():
+                if db.engine.dialect.name != 'postgresql':
+                    return False
+
+                with db.engine.connect() as conn:
+                    conn.execute(text('SELECT pg_advisory_lock(:lock_id)'), {'lock_id': lock_id})
+                    try:
                         upgrade()
-                    _migrations_applied = True
-                    logger.info('Startup database migrations applied successfully')
-                    return True
-                finally:
-                    conn.execute(text('SELECT pg_advisory_unlock(:lock_id)'), {'lock_id': lock_id})
+                        _migrations_applied = True
+                        logger.info('Startup database migrations applied successfully')
+                        return True
+                    finally:
+                        conn.execute(text('SELECT pg_advisory_unlock(:lock_id)'), {'lock_id': lock_id})
         except OperationalError:
             logger.warning('Database unavailable during startup migration; will retry on first request')
             return False
