@@ -1,7 +1,7 @@
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
-  name: extraction-portal
+  name: __CLOUD_RUN_SERVICE_PLACEHOLDER__
   annotations:
     run.googleapis.com/ingress: all
 spec:
@@ -19,7 +19,7 @@ spec:
         run.googleapis.com/execution-environment: gen2
         run.googleapis.com/startup-cpu-boost: 'true'
     spec:
-      serviceAccountName: extraction-portal-run@auspicious-silo-492102-j6.iam.gserviceaccount.com
+      serviceAccountName: __SERVICE_ACCOUNT_PLACEHOLDER__
       containerConcurrency: 32
       timeoutSeconds: 60
       containers:
@@ -29,6 +29,8 @@ spec:
             - name: http1
               containerPort: 8080
           env:
+            - name: APP_ENV
+              value: __APP_ENV_PLACEHOLDER__
             - name: EXTRACTION_PORTAL_FLASK_SECRET_KEY
               valueFrom:
                 secretKeyRef:

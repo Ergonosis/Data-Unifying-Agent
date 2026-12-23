@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "ergonosis-extraction-portal",
+    "site": "__FIREBASE_SITE_PLACEHOLDER__",
     "public": "portal/dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "headers": [
@@ -22,7 +22,7 @@
       { "source": "/api/**", "headers": [{ "key": "Cache-Control", "value": "no-store" }] }
     ],
     "rewrites": [
-      { "source": "/api/**", "run": { "serviceId": "extraction-portal", "region": "us-central1" } },
+      { "source": "/api/**", "run": { "serviceId": "__CLOUD_RUN_SERVICE_PLACEHOLDER__", "region": "us-central1" } },
       { "source": "**", "destination": "/index.html" }
     ]
   }

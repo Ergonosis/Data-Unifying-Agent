@@ -1,7 +1,7 @@
 import os
 from functools import cache
 from pathlib import Path
-from typing import Literal, TypedDict, cast
+from typing import Any, Literal, TypedDict, cast
 
 from dotenv import load_dotenv as _load_dotenv
 
@@ -46,17 +46,38 @@ def get_stripe_keys(stripe_env: str | None) -> tuple[str | None, str | None, str
 
 
 @cache
-def load_env() -> None:
-    root = Path(__file__).resolve().parent.parent
-    flask_env = os.getenv('FLASK_ENV')
-    if flask_env not in {'production', 'development'}:
+def _resolve_app_env() -> Literal['dev', 'staging', 'prod']:
+    app_env = (os.getenv('APP_ENV') or '').strip().lower()
+    ALLOWED_APP_ENV_VALUES = {'dev', 'staging', 'prod'}
+    if app_env not in ALLOWED_APP_ENV_VALUES:
         raise ValueError(
-            f'Expect env var FLASK_ENV to be [production] or [development] but '
-            f'{f"got {flask_env}" if flask_env else "not set"}'
+            'Expect env var APP_ENV to be '
+            + (' or ').join([f'[{x}]' for x in ALLOWED_APP_ENV_VALUES])
+            + f' but {f"got {app_env}" if app_env else "not set"}'
         )
-    variant = 'prod' if flask_env == 'production' else 'dev'
+    return cast(Any, app_env)
+
+
+@cache
+def _resolve_flask_env() -> Literal['production', 'development']:
+    flask_env = (os.getenv('FLASK_ENV') or '').strip().lower()
+    ALLOWED_FLASK_ENV_VALUES = {'production', 'development'}
+    if flask_env not in ALLOWED_FLASK_ENV_VALUES:
+        raise ValueError(
+            'Expect env var FLASK_ENV to be '
+            + (' or ').join([f'[{x}]' for x in ALLOWED_FLASK_ENV_VALUES])
+            + f' but {f"got {flask_env}" if flask_env else "not set"}'
+        )
+    return cast(Any, flask_env)
+
+
+@cache
+def load_env():
+    root = Path(__file__).resolve().parent.parent
+    _flask_env = _resolve_flask_env()
+    app_env = _resolve_app_env()
     # Existing system values win; first file to define a value wins thereafter.
-    for filename in ('.env.secret', f'.env.{variant}', '.env'):
+    for filename in ('.env.secret', f'.env.{app_env}', '.env'):
         _load_dotenv(root / filename, override=False)
 
 
@@ -68,20 +89,25 @@ class EnvConfig(TypedDict):
     GCP_PROJECT_ID: str
     GCP_REGION: str
     ENABLE_DEV_LOGIN: bool
+    ENABLE_SQL_AUTO_WAKE: bool
     ERG_FULL_PIPELINE_WORKFLOW_NAME: str
     FLASK_ENV: Literal['production', 'development']
+    APP_ENV: Literal['dev', 'staging', 'prod']
     SESSION_BACKEND: str
 
 
 env_config = cast(EnvConfig, dict(os.environ))
+env_config['FLASK_ENV'] = _resolve_flask_env()
+env_config['APP_ENV'] = _resolve_app_env()
 
 for key in EnvConfig.__required_keys__:
     assert env_config[key], f'Expect env var [{key}] to be set'
 
-for key in ['ENABLE_DEV_LOGIN']:
-    env_config[key] = env_bool(key)
-for key in ['FLASK_ENV', 'SESSION_BACKEND']:
-    env_config[key] = os.getenv(key, '').strip().lower()
+for key in ['ENABLE_DEV_LOGIN', 'ENABLE_SQL_AUTO_WAKE']:
+    env_config[key] = env_bool(key, default=False)
+
+for key in ['SESSION_BACKEND']:
+    env_config[key] = cast(str, env_config[key]).strip().lower()
 
 if env_config['ENABLE_DEV_LOGIN'] and env_config['FLASK_ENV'] == 'production':
-    raise ValueError('ENABLE_DEV_LOGIN is not supported in production')
+    raise ValueError('ENABLE_DEV_LOGIN=true is forbidden in production')

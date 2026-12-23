@@ -1,0 +1,29 @@
+name: Deploy Extraction Portal (Backend - Staging)
+
+on:
+  # push:
+  #   branches:
+  #     - staging
+  #   paths:
+  #     - '.github/workflows/deploy-portal-backend-staging.yaml'
+  #     - '.github/workflows/_reusable-deploy-portal-backend.yaml'
+  #     - '.dockerignore'
+  #     - '.env'
+  #     - '.env.staging'
+  #     - '.python-version'
+  #     - 'infra/portal/**'
+  #     - 'deploy/**'
+  #     - 'migrations/**'
+  #     - 'pyproject.toml'
+  #     - 'src/**'
+  #     - 'tests/**'
+  #     - 'uv.lock'
+  #     - 'uv.toml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_reusable-deploy-portal-backend.yaml
+    with:
+      app_env: staging
+    secrets: inherit

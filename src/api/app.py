@@ -169,6 +169,7 @@ def create_app(config_class=Config):
                 # Surface so operators / the SPA can detect unsafe local bypass.
                 'dev_login_enabled': env_config['ENABLE_DEV_LOGIN'],
                 'flask_env': env_config['FLASK_ENV'],
+                'app_env': env_config['APP_ENV'],
             }
         )
 

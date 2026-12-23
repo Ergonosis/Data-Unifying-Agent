@@ -1,0 +1,21 @@
+name: Deploy Extraction Portal (Frontend - Staging)
+
+on:
+  # push:
+  #   branches:
+  #     - staging
+  #   paths:
+  #     - 'portal/**'
+  #     - 'firebase.json'
+  #     - '.env'
+  #     - '.env.staging'
+  #     - '.github/workflows/deploy-portal-frontend-staging.yaml'
+  #     - '.github/workflows/_reusable-deploy-portal-frontend.yaml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/_reusable-deploy-portal-frontend.yaml
+    with:
+      app_env: staging
+    secrets: inherit

@@ -18,8 +18,7 @@ COPY --from=uv /uv /uvx /bin/
 COPY pyproject.toml uv.lock uv.toml ./
 RUN uv sync --locked --no-dev --no-install-project
 
-COPY .env ./.env
-COPY .env.prod ./.env.prod
+COPY .env .env.staging .env.prod ./
 COPY migrations ./migrations
 COPY src ./src
 
