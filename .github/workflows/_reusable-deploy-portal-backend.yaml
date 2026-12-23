@@ -1,0 +1,8 @@
+name: Reusable Deploy Extraction Portal (Backend)
+on:
+  workflow_call:
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Placeholder reusable workflow."

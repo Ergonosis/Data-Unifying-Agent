@@ -1,0 +1,8 @@
+name: Deploy Extraction Portal (Frontend - Staging)
+on:
+  workflow_dispatch:
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Placeholder workflow registered on main; run against your feature branch."
