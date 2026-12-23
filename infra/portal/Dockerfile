@@ -21,6 +21,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY .env .env.staging .env.prod ./
 COPY migrations ./migrations
 COPY src ./src
+COPY scripts/staging_sql_idle_stopper.py ./scripts/
 
 RUN useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app

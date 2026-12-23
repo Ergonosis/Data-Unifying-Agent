@@ -1,4 +1,5 @@
 {
+  "__comments": "Populate all placeholders at runtime!",
   "hosting": {
     "site": "__FIREBASE_SITE_PLACEHOLDER__",
     "public": "portal/dist",

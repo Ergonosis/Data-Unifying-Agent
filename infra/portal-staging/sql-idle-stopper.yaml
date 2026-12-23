@@ -1,0 +1,34 @@
+# Populate all placeholders at runtime!
+
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: staging-sql-idle-stopper
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/execution-environment: gen1
+    spec:
+      template:
+        spec:
+          serviceAccountName: extraction-portal-run-staging@auspicious-silo-492102-j6.iam.gserviceaccount.com
+          maxRetries: 0
+          timeoutSeconds: 120
+          containers:
+            - image: us-central1-docker.pkg.dev/auspicious-silo-492102-j6/ergonosis-extraction/portal-service:staging
+              command:
+                - /app/.venv/bin/python
+              args:
+                - scripts/staging_sql_idle_stopper.py
+              env:
+                - name: CLOUD_SQL_INSTANCE
+                  value: __CLOUD_SQL_INSTANCE_PLACEHOLDER__ # auspicious-silo-492102-j6:us-central1:extraction-portal-sql-staging
+                - name: PORTAL_GCP_CLOUD_RUN_SERVICE
+                  value: __PORTAL_GCP_CLOUD_RUN_SERVICE_PLACEHOLDER__ # extraction-portal-staging
+                - name: IDLE_MINUTES
+                  value: '60'
+              resources:
+                limits:
+                  cpu: '1'
+                  memory: 128Mi
