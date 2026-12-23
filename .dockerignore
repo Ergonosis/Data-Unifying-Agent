@@ -9,14 +9,14 @@ venv
 **/*.pyc
 **/.pytest_cache
 **/.mypy_cache
-.env.*
-!.env.prod
+.env.secret*
 portal
 records
 src/plaid/records
 deploy
 docs
-scripts
+scripts/*
+!scripts/staging_sql_idle_stopper.py
 firebase.json
 firebase.hosting-only.json
 *.md
