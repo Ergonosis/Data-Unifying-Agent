@@ -151,9 +151,6 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-        with:
-          # Docker driver supports the gha cache backend without starting a separate BuildKit container.
-          driver: docker
 
       - name: Build and push Docker image
         id: docker_build
@@ -161,17 +158,17 @@ jobs:
         with:
           context: .
           file: ${{ env.DOCKERFILE_PATH }}
-          push: true
+          outputs: type=image,push=true,rewrite-timestamp=true
           tags: |
             ${{ env.DOCKER_IMAGE_NAME }}:${{ github.sha }}
             ${{ env.DOCKER_IMAGE_NAME }}:${{ inputs.app_env == 'prod' && 'latest' || inputs.app_env }}
           labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           build-args: |
             PYTHON_VERSION=${{ env.PYTHON_VERSION }}
-          cache-from: type=gha,scope=${{ env.INFRA_PATH }}
-          cache-to: type=gha,scope=${{ env.INFRA_PATH }},compression=zstd,mode=min
+            SOURCE_DATE_EPOCH=0
+          cache-from: type=registry,ref=${{ env.DOCKER_IMAGE_NAME }}:buildcache
+          cache-to: type=registry,ref=${{ env.DOCKER_IMAGE_NAME }}:buildcache,mode=max,compression=zstd
 
       - name: Validate image digest
         run: |
