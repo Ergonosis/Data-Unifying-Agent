@@ -6,14 +6,14 @@ metadata:
   name: __CLOUD_RUN_SERVICE_PLACEHOLDER__
   annotations:
     run.googleapis.com/ingress: all
+    run.googleapis.com/minScale: 0
+    run.googleapis.com/maxScale: 5
 spec:
   template:
     metadata:
       annotations:
-        autoscaling.knative.dev/minScale: '0'
-        autoscaling.knative.dev/maxScale: '4'
-        run.googleapis.com/scaling-cpu-target: '0.8'
-        run.googleapis.com/scaling-concurrency-target: '0.8'
+        run.googleapis.com/scaling-cpu-target: '0.9'
+        run.googleapis.com/scaling-concurrency-target: '0.9'
         run.googleapis.com/network-interfaces: '[{"network":"default","subnetwork":"default"}]'
         run.googleapis.com/vpc-access-egress: private-ranges-only
         run.googleapis.com/container-dependencies: '{"api":["cloud-sql-proxy"]}'
