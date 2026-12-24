@@ -120,8 +120,11 @@ def create_app(config_class=Config):
     def _bind_log_context():
         structlog.contextvars.clear_contextvars()
         log_context: dict[str, Any] = {
-            'route': request.url_rule.rule if request.url_rule is not None else None,
+            'route': request.url_rule.rule if request.url_rule else None,
+            'path': request.path,
             'user_id': session.get('user_id'),
+            'flask_env': env_config['FLASK_ENV'],
+            'app_env': env_config['APP_ENV'],
         }
         trace_header = request.headers.get('X-Cloud-Trace-Context') or ''
         trace_id = trace_header.split('/', 1)[0].split(';', 1)[0].strip()
