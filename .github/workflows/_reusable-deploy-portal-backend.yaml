@@ -143,6 +143,14 @@ jobs:
           include: ${{ env.CLOUD_RUN_FILE_PATH }}
           regex: false
 
+      - name: Patch Cloud SQL Proxy lazy-refresh
+        uses: jacobtomlinson/gha-find-replace@v3
+        with:
+          find: '# __CLOUD_SQL_PROXY_LAZY_REFRESH_PLACEHOLDER__'
+          replace: ${{ inputs.app_env == 'staging' && '- --lazy-refresh' || '# lazy-refresh disabled in prod' }}
+          include: ${{ env.CLOUD_RUN_FILE_PATH }}
+          regex: false
+
       - name: Patch startup probe path
         uses: jacobtomlinson/gha-find-replace@v3
         with:

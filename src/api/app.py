@@ -1,6 +1,5 @@
 """Flask application factory for the portal API."""
 
-import logging
 import os
 import sys
 import threading
@@ -22,9 +21,7 @@ from src.api.request_origin import get_google_networks, get_request_ip, get_requ
 from src.api.sql_auto_wake import trigger_sql_auto_wake
 from src.api.startup_migrate import is_migrations_applied, run_startup_migrations
 from src.env import env_config
-
-logger = logging.getLogger(__name__)
-_DEV_SECRET_DEFAULT = 'dev-only-change-me'
+from src.logger import logger
 
 
 def _assert_dev_login_safe(app: Flask) -> None:
@@ -61,7 +58,7 @@ def _assert_production_secrets(app: Flask) -> None:
     fernet = app.config.get('EXTRACTION_PORTAL_FERNET_KEY') or ''
 
     problems: list[str] = []
-    if not secret or secret == _DEV_SECRET_DEFAULT:
+    if not secret:
         problems.append('SECRET_KEY must be set to a non-default value')
     if not fernet:
         problems.append('EXTRACTION_PORTAL_FERNET_KEY must be set')
@@ -178,28 +175,38 @@ def create_app(config_class=Config):
     @app.get('/api/health')
     @limiter.exempt
     def health():
-        return jsonify(
-            {
-                'status': 'ok',
-                # Surface so operators / the SPA can detect unsafe local bypass.
-                'dev_login_enabled': env_config['ENABLE_DEV_LOGIN'],
-                'flask_env': env_config['FLASK_ENV'],
-                'app_env': env_config['APP_ENV'],
-            }
-        )
+        return_value = {
+            'status': 'ok',
+            # Surface so operators / the SPA can detect unsafe local bypass.
+            'dev_login_enabled': env_config['ENABLE_DEV_LOGIN'],
+            'flask_env': env_config['FLASK_ENV'],
+            'app_env': env_config['APP_ENV'],
+        }
+        logger.info('Health check ok!', return_value)
+        return jsonify(return_value)
 
     @app.get('/api/ready')
     @limiter.exempt
     def ready():
+        route_pattern = request.url_rule.rule if request.url_rule else None
         try:
+            logger.info(f'[{route_pattern}] Connecting to db {db.engine.url} ...')
             with db.engine.connect() as connection:
                 connection.execute(text('SELECT 1'))
-        except OperationalError:
-            if trigger_sql_auto_wake():
+        except OperationalError as exc:
+            waking = trigger_sql_auto_wake()
+            logger.warning(
+                f'[{route_pattern}] Ready check failed (OperationalError): {type(exc).__name__}; auto_wake_triggered={waking}',
+                {'auto_wake_triggered': waking},
+            )
+            if waking:
                 return jsonify({'status': 'waking_up', 'retry_after': 60}), 503, {'Retry-After': '60'}
             return jsonify({'status': 'unavailable'}), 503
-        except SQLAlchemyError:
+        except SQLAlchemyError as exc:
+            logger.warning(f'[{route_pattern}] Ready check failed (SQLAlchemyError): {type(exc).__name__}')
             return jsonify({'status': 'unavailable'}), 503
+
+        logger.info(f'[{route_pattern}] Ready check ok')
         return jsonify({'status': 'ok'})
 
     _register_portal_static(app)

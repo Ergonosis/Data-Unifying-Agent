@@ -116,9 +116,10 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 5
         - name: cloud-sql-proxy
-          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.27.0
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2
           args:
             - --private-ip
+            # __CLOUD_SQL_PROXY_LAZY_REFRESH_PLACEHOLDER__
             - --enable-builtin-metrics=false
             - --unix-socket=/cloudsql
             - --health-check
