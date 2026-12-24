@@ -45,7 +45,7 @@ def _assert_dev_login_safe(app: Flask) -> None:
             '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n'
         )
         print(banner, file=sys.stderr)
-        logger.warning('ENABLE_DEV_LOGIN is enabled (FLASK_ENV=%s) — local SSO bypass active', env or 'development')
+        logger.warning(f'ENABLE_DEV_LOGIN is enabled (FLASK_ENV={env}) — local SSO bypass active')
 
 
 def _assert_production_secrets(app: Flask) -> None:
@@ -67,7 +67,7 @@ def _assert_production_secrets(app: Flask) -> None:
 
     if problems:
         detail = '; '.join(problems)
-        logger.critical('REFUSING TO START in production: %s', detail)
+        logger.critical(f'REFUSING TO START in production: {detail}', detail)
         raise RuntimeError(f'Production security checks failed: {detail}')
 
 
@@ -222,7 +222,7 @@ def _register_portal_static(app: Flask) -> None:
         return
     index_path = os.path.join(static_dir, 'index.html')
     if not os.path.isfile(index_path):
-        logger.warning('PORTAL_STATIC_DIR set but index.html missing: %s', static_dir)
+        logger.warning(f'PORTAL_STATIC_DIR set but index.html missing: {static_dir}')
         return
 
     @app.route('/', defaults={'path': ''})
