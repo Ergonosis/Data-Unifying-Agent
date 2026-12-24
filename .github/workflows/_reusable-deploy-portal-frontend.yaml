@@ -71,10 +71,26 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2.2.0
 
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('portal/bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Cache TypeScript incremental build
+        uses: actions/cache@v6
+        with:
+          path: portal/node_modules/.tmp
+          key: tsbuild-${{ runner.os }}-${{ hashFiles('portal/tsconfig*.json', 'portal/bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            tsbuild-${{ runner.os }}-${{ hashFiles('portal/tsconfig*.json', 'portal/bun.lock') }}-
+
       - name: Build FE
         working-directory: portal
         run: |
-          bun install --frozen-lockfile
+          bun install --frozen-lockfile --ignore-scripts
           bun run build
           echo "DEPLOYMENT_SIZE=$(du -sh ./dist)" >> "$GITHUB_ENV"
 
