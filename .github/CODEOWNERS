@@ -33,7 +33,6 @@ tests/            @jerryc05 @antelda1
 
 # Specific file and path overrides
 /.github/CODEOWNERS                               @jerryc05 @antelda1
-/scripts/staging_sql_idle_stopper.py              @jerryc05
 /src/api/pipeline.py                              @jerryc05
 /src/api/request_origin.py                        @jerryc05
 /src/api/upload.py                                @jerryc05

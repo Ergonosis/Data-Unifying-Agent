@@ -15,8 +15,7 @@ records
 src/plaid/records
 deploy
 docs
-scripts/*
-!scripts/staging_sql_idle_stopper.py
+scripts
 firebase.json
 firebase.hosting-only.json
 *.md
