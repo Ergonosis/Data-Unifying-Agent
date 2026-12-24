@@ -94,21 +94,13 @@ jobs:
           bun run build
           echo "DEPLOYMENT_SIZE=$(du -sh ./dist)" >> "$GITHUB_ENV"
 
-      - name: Patch Firebase site
-        uses: jacobtomlinson/gha-find-replace@v3
-        with:
-          find: __FIREBASE_SITE_PLACEHOLDER__
-          replace: ${{ env.FIREBASE_HOSTING_SITE }}
-          include: firebase.json
-          regex: false
-
-      - name: Patch Firebase Cloud Run service
-        uses: jacobtomlinson/gha-find-replace@v3
-        with:
-          find: __CLOUD_RUN_SERVICE_PLACEHOLDER__
-          replace: ${{ env.PORTAL_GCP_CLOUD_RUN_SERVICE }}
-          include: firebase.json
-          regex: false
+      - name: Patch firebase.json placeholders
+        env:
+          TARGET_FILE: firebase.json
+          RULES: |
+            __FIREBASE_SITE_PLACEHOLDER__=${{ env.FIREBASE_HOSTING_SITE }}
+            __CLOUD_RUN_SERVICE_PLACEHOLDER__=${{ env.PORTAL_GCP_CLOUD_RUN_SERVICE }}
+        run: perl -0777 -i -pe 'BEGIN{%r=map{split/=/,$_,2}grep{/=/}split/\n/,$ENV{RULES}}for$k(keys%r){s/\Q$k\E/$r{$k}/g}' "$TARGET_FILE"
 
       - name: Publish Hosting only
         run: bunx firebase-tools deploy --only hosting --project "${{ env.GCP_PROJECT_ID }}" --non-interactive --debug

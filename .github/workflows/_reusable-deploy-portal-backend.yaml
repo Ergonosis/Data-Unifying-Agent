@@ -101,45 +101,16 @@ jobs:
           project_id: ${{ env.GCP_PROJECT_ID }}
           workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
 
-      - name: Patch Cloud Run service name
-        uses: jacobtomlinson/gha-find-replace@v3
-        with:
-          find: '__CLOUD_RUN_SERVICE_PLACEHOLDER__'
-          replace: ${{ env.PORTAL_GCP_CLOUD_RUN_SERVICE }}
-          include: ${{ env.CLOUD_RUN_FILE_PATH }}
-          regex: false
-
-      - name: Patch Cloud Run service account
-        uses: jacobtomlinson/gha-find-replace@v3
-        with:
-          find: '__SERVICE_ACCOUNT_PLACEHOLDER__'
-          replace: ${{ env.GCP_SERVICE_SA_NAME }}
-          include: ${{ env.CLOUD_RUN_FILE_PATH }}
-          regex: false
-
-      - name: Patch APP_ENV
-        uses: jacobtomlinson/gha-find-replace@v3
-        with:
-          find: '__APP_ENV_PLACEHOLDER__'
-          replace: ${{ inputs.app_env }}
-          include: ${{ env.CLOUD_RUN_FILE_PATH }}
-          regex: false
-
-      - name: Patch Cloud SQL configuration
-        uses: jacobtomlinson/gha-find-replace@v3
-        with:
-          find: '__CLOUD_SQL_INSTANCE_PLACEHOLDER__'
-          replace: ${{ env.CLOUD_SQL_INSTANCE }}
-          include: ${{ env.CLOUD_RUN_FILE_PATH }}
-          regex: false
-
-      - name: Patch Database URL secret name
-        uses: jacobtomlinson/gha-find-replace@v3
-        with:
-          find: '__DATABASE_URL_SECRET_PLACEHOLDER__'
-          replace: ${{ env.DATABASE_URL_SECRET_NAME }}
-          include: ${{ env.CLOUD_RUN_FILE_PATH }}
-          regex: false
+      - name: Patch cloudrun.yaml placeholders
+        env:
+          TARGET_FILE: ${{ env.CLOUD_RUN_FILE_PATH }}
+          RULES: |
+            __CLOUD_RUN_SERVICE_PLACEHOLDER__=${{ env.PORTAL_GCP_CLOUD_RUN_SERVICE }}
+            __SERVICE_ACCOUNT_PLACEHOLDER__=${{ env.GCP_SERVICE_SA_NAME }}
+            __APP_ENV_PLACEHOLDER__=${{ inputs.app_env }}
+            __CLOUD_SQL_INSTANCE_PLACEHOLDER__=${{ env.CLOUD_SQL_INSTANCE }}
+            __DATABASE_URL_SECRET_PLACEHOLDER__=${{ env.DATABASE_URL_SECRET_NAME }}
+        run: perl -0777 -i -pe 'BEGIN{%r=map{split/=/,$_,2}grep{/=/}split/\n/,$ENV{RULES}}for$k(keys%r){s/\Q$k\E/$r{$k}/g}' "$TARGET_FILE"
 
       - name: Auth Docker with GCP
         run: |
@@ -178,12 +149,11 @@ jobs:
           esac
 
       - name: Patch cloudrun.yaml with new image digest
-        uses: jacobtomlinson/gha-find-replace@v3
-        with:
-          find: __DOCKER_IMAGE_NAME_PLACEHOLDER__:latest
-          replace: '${{ env.DOCKER_IMAGE_NAME }}@${{ steps.docker_build.outputs.digest }}'
-          include: ${{ env.CLOUD_RUN_FILE_PATH }}
-          regex: false
+        env:
+          TARGET_FILE: ${{ env.CLOUD_RUN_FILE_PATH }}
+          RULES: |
+            __DOCKER_IMAGE_NAME_PLACEHOLDER__:latest=${{ env.DOCKER_IMAGE_NAME }}@${{ steps.docker_build.outputs.digest }}
+        run: perl -0777 -i -pe 'BEGIN{%r=map{split/=/,$_,2}grep{/=/}split/\n/,$ENV{RULES}}for$k(keys%r){s/\Q$k\E/$r{$k}/g}' "$TARGET_FILE"
 
       - name: Verify patched cloudrun.yaml
         run: test "$(grep -Fc "${{ env.DOCKER_IMAGE_NAME }}@${{ steps.docker_build.outputs.digest }}" "${{ env.CLOUD_RUN_FILE_PATH }}")" -eq 1
