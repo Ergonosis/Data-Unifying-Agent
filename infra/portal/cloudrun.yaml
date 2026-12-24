@@ -6,8 +6,8 @@ metadata:
   name: __CLOUD_RUN_SERVICE_PLACEHOLDER__
   annotations:
     run.googleapis.com/ingress: all
-    run.googleapis.com/minScale: 0
-    run.googleapis.com/maxScale: 5
+    run.googleapis.com/minScale: '0'
+    run.googleapis.com/maxScale: '5'
 spec:
   template:
     metadata:
