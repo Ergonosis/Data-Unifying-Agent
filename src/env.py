@@ -100,7 +100,6 @@ class EnvConfig(TypedDict):
     GCP_PROJECT_ID: str
     GCP_REGION: str
     ENABLE_DEV_LOGIN: bool
-    ENABLE_SQL_AUTO_WAKE: bool
     MIGRATION_ADVISORY_LOCK_ID: int
     ERG_FULL_PIPELINE_WORKFLOW_NAME: str
     FLASK_ENV: Literal['production', 'development']
@@ -115,7 +114,7 @@ env_config['APP_ENV'] = _resolve_app_env()
 for key in EnvConfig.__required_keys__:
     assert env_config[key], f'Expect env var [{key}] to be set'
 
-for key in ['ENABLE_DEV_LOGIN', 'ENABLE_SQL_AUTO_WAKE']:
+for key in ['ENABLE_DEV_LOGIN']:
     env_config[key] = env_bool(key, default=False)
 
 for key in ['MIGRATION_ADVISORY_LOCK_ID']:

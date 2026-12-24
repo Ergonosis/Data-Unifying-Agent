@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title data-i18n="doc_title">Staging 方案 3 图解报告 — 自动唤醒 + 1小时闲置自动关机</title>
+    <title data-i18n="doc_title">Staging 架构报告 — 同项目独立隔离（极简常开版）</title>
     <style>
       :root {
         --bg: #f8fafc;
@@ -17,11 +17,7 @@
         --stg: #059669;
         --stg-bg: #ecfdf5;
         --stg-border: #a7f3d0;
-        --shared: #64748b;
         --shared-bg: #f1f5f9;
-        --warn: #d97706;
-        --warn-bg: #fffbeb;
-        --warn-border: #fde68a;
       }
 
       * {
@@ -116,12 +112,6 @@
         padding: 18px 22px;
       }
 
-      .analogy-boundary {
-        margin-top: 8px;
-        font-size: 14px;
-        color: var(--warn);
-      }
-
       section {
         background: var(--card);
         border: 1px solid var(--border);
@@ -152,13 +142,11 @@
         font-size: 21px;
         font-weight: 700;
       }
-
       .section-desc {
         color: var(--muted);
         font-size: 15px;
         margin-bottom: 22px;
       }
-
       .diagram-wrap {
         width: 100%;
         overflow-x: auto;
@@ -196,7 +184,7 @@
       .review-list {
         display: flex;
         flex-direction: column;
-        gap: 16px;
+        gap: 14px;
         margin-top: 12px;
       }
 
@@ -213,8 +201,8 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        margin-bottom: 12px;
-        padding-bottom: 10px;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
         border-bottom: 1px solid var(--border);
       }
 
@@ -227,9 +215,9 @@
       .step-badge {
         font-size: 12px;
         font-weight: 800;
-        color: var(--prod);
-        background: var(--prod-bg);
-        border: 1px solid var(--prod-border);
+        color: var(--stg);
+        background: var(--stg-bg);
+        border: 1px solid var(--stg-border);
         padding: 2px 8px;
         border-radius: 6px;
       }
@@ -242,35 +230,20 @@
       .impact-pill {
         font-size: 12px;
         font-weight: 600;
-        color: var(--stg);
-        background: var(--stg-bg);
-        border: 1px solid var(--stg-border);
+        color: var(--prod);
+        background: var(--prod-bg);
+        border: 1px solid var(--prod-border);
         padding: 2px 10px;
         border-radius: 999px;
       }
 
-      .review-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 14px;
-      }
-
-      .review-col h4 {
-        font-size: 12.5px;
-        font-weight: 700;
-        color: var(--muted);
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin-bottom: 6px;
-      }
-
-      .review-col ul {
+      .review-card ul {
         list-style: disc;
         padding-left: 18px;
         font-size: 13.5px;
         color: var(--text);
       }
-      .review-col li {
+      .review-card li {
         margin-bottom: 4px;
       }
 
@@ -295,27 +268,23 @@
     <div class="container">
       <header>
         <div class="topbar">
-          <div class="eyebrow" data-i18n="eyebrow">GCP 架构规划 · 方案 3（全自动版）</div>
+          <div class="eyebrow" data-i18n="eyebrow">GCP 架构 · 极简常开版（已落地）</div>
           <div class="lang-switch" role="group" aria-label="Language">
             <button type="button" class="lang-btn" id="btn-zh" onclick="setLang('zh')">中文</button>
             <button type="button" class="lang-btn" id="btn-en" onclick="setLang('en')">English</button>
           </div>
         </div>
-        <h1 data-i18n="h1">带“感应灯”的独立试菜间</h1>
+        <h1 data-i18n="h1">同一栋楼里的 1:1 独立试菜间</h1>
         <p class="lead" data-i18n="lead">
-          不新建 GCP 项目，在 <code>auspicious-silo-492102-j6</code>（<code>us-central1</code>）内搭一套物理隔离的
-          Staging 环境：<strong>有请求自动唤醒数据库，连续 1 小时无请求自动关机</strong>。
+          不新建 GCP 项目，在
+          <code>auspicious-silo-492102-j6</code>（<code>us-central1</code>）内搭一套与生产完全同构、物理隔离的 Staging
+          环境：<strong>低配 Cloud SQL 常开（<code>db-f1-micro</code>），Cloud Run 按需缩容到 0，启动时自动迁移</strong
+          >。
         </p>
-        <div class="analogy-box">
-          <span data-i18n="analogy_main">
-            <strong>一句话类比：</strong>把 Staging
-            看成装了<strong>智能感应开关</strong>的独立试菜间——推门进来（收到请求）如果电闸关着，系统自动合闸并提示“正在预热”；如果连续
-            60 分钟没人进门，智能电表自动拉闸断电。
-          </span>
-          <div class="analogy-boundary" data-i18n="analogy_boundary">
-            类比边界：合上电闸（启动 Cloud SQL）需要 1–3 分钟预热。沉睡后的第一个请求会先收到
-            <code>503</code>（前端显示“正在唤醒，自动重试中”），等预热完成即恢复正常。
-          </div>
+        <div class="analogy-box" data-i18n="analogy_main">
+          <strong>一句话类比：</strong>把 Staging
+          看成同一栋大楼里的<strong>独立试菜间</strong>——厨具（<code>cloud-sql-proxy</code>）、食材库（<code>db-f1-micro</code>）和门牌（网址）与正式餐厅
+          1:1 同构但完全隔离；省掉复杂的自动拉闸/预热等待，随时推门就能试菜。
         </div>
       </header>
 
@@ -323,14 +292,19 @@
       <section>
         <div class="section-head">
           <span class="section-num" data-i18n="fig1_num">图 1</span>
-          <h2 data-i18n="fig1_title">架构全景：两条独立车道 + 自动断电巡检</h2>
+          <h2 data-i18n="fig1_title">架构全景：Prod 与 Staging 完全同构、物理隔离</h2>
         </div>
         <p class="section-desc" data-i18n="fig1_desc">
-          生产（蓝色）与 Staging（绿色）从前端网址到数据库完全隔离；<code>mcp-server</code> 与 Pipeline 任务不受影响。
+          两条车道从前端网址、Cloud Run 到 Cloud SQL 完全独立；<code>mcp-server</code> 与 Pipeline 任务不受影响。
         </p>
 
         <div class="diagram-wrap">
-          <svg viewBox="0 0 960 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture Diagram">
+          <svg
+            viewBox="0 0 960 400"
+            xmlns="http://www.w3.org/2000/svg"
+            role="img"
+            aria-label="Prod vs Staging Architecture"
+          >
             <defs>
               <marker
                 id="arrow-blue"
@@ -360,7 +334,7 @@
               x="10"
               y="10"
               width="940"
-              height="450"
+              height="380"
               rx="16"
               fill="#f8fafc"
               stroke="#cbd5e1"
@@ -374,7 +348,7 @@
             <!-- Prod Lane -->
             <rect x="30" y="54" width="900" height="118" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" />
             <text x="48" y="77" font-size="13" font-weight="800" fill="#1d4ed8" data-i18n="svg_prod_lane">
-              生产环境（Prod · 24/7 营业）
+              生产环境（Prod · APP_ENV=prod）
             </text>
 
             <rect x="48" y="90" width="220" height="66" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" />
@@ -389,10 +363,10 @@
             <text x="303" y="115" text-anchor="middle" font-size="10.5" fill="#1d4ed8">/api/**</text>
 
             <rect x="346" y="90" width="230" height="66" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" />
-            <text x="461" y="114" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Cloud Run</text>
-            <text x="461" y="134" text-anchor="middle" font-size="11.5" fill="#475569">
-              extraction-portal (minScale=0)
+            <text x="461" y="114" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">
+              Cloud Run + Proxy
             </text>
+            <text x="461" y="134" text-anchor="middle" font-size="11" fill="#475569">extraction-portal (min=0)</text>
 
             <line x1="576" y1="123" x2="646" y2="123" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)" />
             <text x="611" y="115" text-anchor="middle" font-size="10.5" fill="#1d4ed8" data-i18n="svg_vpc">
@@ -411,135 +385,108 @@
             >
               Cloud SQL（常开）
             </text>
-            <text x="782" y="134" text-anchor="middle" font-size="11.5" fill="#475569">
+            <text x="782" y="134" text-anchor="middle" font-size="11" fill="#475569">
               extraction-portal-sql · db-custom-1-3840
             </text>
 
             <!-- Staging Lane -->
-            <rect x="30" y="188" width="900" height="176" rx="12" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5" />
+            <rect x="30" y="188" width="900" height="118" rx="12" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5" />
             <text x="48" y="211" font-size="13" font-weight="800" fill="#047857" data-i18n="svg_stg_lane">
-              测试环境（Staging · 物理隔离 + 按需唤醒 / 闲置 1h 自动关机）
+              测试环境（Staging · APP_ENV=staging）
             </text>
 
-            <rect x="48" y="226" width="220" height="72" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
-            <text
-              x="158"
-              y="250"
-              text-anchor="middle"
-              font-size="13"
-              font-weight="700"
-              fill="#0f172a"
-              data-i18n="svg_stg_fb"
-            >
-              Firebase Hosting (新)
+            <rect x="48" y="224" width="220" height="66" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+            <text x="158" y="248" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">
+              Firebase Hosting
             </text>
-            <text x="158" y="270" text-anchor="middle" font-size="11" fill="#475569">
+            <text x="158" y="268" text-anchor="middle" font-size="11" fill="#475569">
               ergonosis-extraction-portal-staging
             </text>
 
             <line
               x1="268"
-              y1="262"
+              y1="257"
               x2="338"
-              y2="262"
+              y2="257"
               stroke="#059669"
               stroke-width="2"
               marker-end="url(#arrow-green)"
             />
-            <text x="303" y="254" text-anchor="middle" font-size="10.5" fill="#047857">/api/**</text>
+            <text x="303" y="249" text-anchor="middle" font-size="10.5" fill="#047857">/api/**</text>
 
-            <rect x="346" y="226" width="230" height="72" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
-            <text
-              x="461"
-              y="249"
-              text-anchor="middle"
-              font-size="13"
-              font-weight="700"
-              fill="#0f172a"
-              data-i18n="svg_stg_cr"
-            >
-              Cloud Run + Job (新)
+            <rect x="346" y="224" width="230" height="66" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+            <text x="461" y="248" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">
+              Cloud Run + Proxy
             </text>
-            <text x="461" y="267" text-anchor="middle" font-size="11" fill="#475569">
+            <text x="461" y="268" text-anchor="middle" font-size="11" fill="#475569">
               extraction-portal-staging (min=0)
-            </text>
-            <text x="461" y="284" text-anchor="middle" font-size="10.5" fill="#047857" data-i18n="svg_stg_cr_sub">
-              含自动唤醒中间件 + 独立 SA
             </text>
 
             <line
               x1="576"
-              y1="262"
+              y1="257"
               x2="646"
-              y2="262"
+              y2="257"
               stroke="#059669"
               stroke-width="2"
               marker-end="url(#arrow-green)"
             />
-            <text x="611" y="254" text-anchor="middle" font-size="10.5" fill="#047857" data-i18n="svg_vpc_wake">
-              内网/唤醒
+            <text x="611" y="249" text-anchor="middle" font-size="10.5" fill="#047857" data-i18n="svg_vpc">
+              内网 VPC
             </text>
 
-            <rect x="654" y="226" width="256" height="72" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+            <rect x="654" y="224" width="256" height="66" rx="10" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
             <text
               x="782"
-              y="249"
+              y="248"
               text-anchor="middle"
               font-size="13"
               font-weight="700"
               fill="#0f172a"
               data-i18n="svg_stg_sql"
             >
-              Cloud SQL（自动启停）
+              Cloud SQL（常开）
             </text>
-            <text x="782" y="267" text-anchor="middle" font-size="11" fill="#475569">
-              extraction-portal-sql-staging
-            </text>
-            <text x="782" y="284" text-anchor="middle" font-size="10.5" fill="#d97706" data-i18n="svg_stg_sql_sub">
-              db-f1-micro · 闲置 1h 关机
-            </text>
-
-            <rect x="346" y="310" width="564" height="40" rx="8" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5" />
-            <text x="362" y="335" font-size="12" font-weight="700" fill="#92400e" data-i18n="svg_idle_label">
-              自动关机巡检：
-            </text>
-            <text x="458" y="335" font-size="11.5" fill="#78350f" data-i18n="svg_idle_text">
-              Cloud Scheduler（每 1 小时）→ staging-sql-idle-stopper → 查 Monitoring 确认 1h 无请求 → 关停 SQL
+            <text x="782" y="268" text-anchor="middle" font-size="11" fill="#475569">
+              extraction-portal-sql-staging · db-f1-micro
             </text>
 
             <!-- Shared Foundation -->
-            <rect x="30" y="380" width="900" height="64" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5" />
-            <text x="48" y="406" font-size="13" font-weight="700" fill="#334155" data-i18n="svg_shared_title">
-              共用基础设施（无额外隔离成本）
+            <rect x="30" y="318" width="900" height="58" rx="12" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="48" y="343" font-size="13" font-weight="700" fill="#334155" data-i18n="svg_shared_title">
+              共用基础设施（无额外成本）
             </text>
-            <text x="48" y="427" font-size="12" fill="#475569" data-i18n="svg_shared_text">
-              Artifact Registry：ergonosis-extraction（同一份镜像） | VPC 网络：default | 未改动：mcp-server 与 Pipeline
-              Jobs
+            <text x="48" y="363" font-size="12" fill="#475569" data-i18n="svg_shared_text">
+              Artifact Registry：ergonosis-extraction（同一份镜像） | VPC：default | 未改动：mcp-server 与 Pipeline Jobs
             </text>
           </svg>
         </div>
 
         <div class="glossary">
           <div class="term">
-            <b>Cloud SQL Admin API</b>
-            <span data-i18n="term1"
-              >Google
-              提供的官方遥控接口，用来把数据库设为开机（<code>ALWAYS</code>）或关机（<code>NEVER</code>）。</span
-            >
+            <b>cloud-sql-proxy</b>
+            <span data-i18n="term1">Cloud Run 旁的加密连接代理；数据库常开时可稳定工作，与 Prod 保持 1:1 一致。</span>
           </div>
           <div class="term">
-            <b>Cloud Monitoring</b>
+            <b>pg_advisory_lock</b>
             <span data-i18n="term2"
-              >云端监控仪表盘，记录 <code>extraction-portal-staging</code> 最近 1 小时收到了多少次请求。</span
+              >PostgreSQL 分布式锁，保证多实例启动时只有一个实例执行 <code>alembic upgrade</code>，省去独立迁移
+              Job。</span
             >
           </div>
           <div class="term">
-            <b>Cloud Scheduler</b>
-            <span data-i18n="term3">云端定时闹钟，每 1 小时触发一次巡检脚本，几乎免费（每月前 3 个任务免费）。</span>
+            <b>APP_ENV</b>
+            <span data-i18n="term3"
+              >区分 <code>dev</code> / <code>staging</code> / <code>prod</code>，加载对应
+              <code>.env.{APP_ENV}</code>。</span
+            >
           </div>
           <div class="term">
-            <b data-i18n="term4_title">最小权限（Least Privilege）</b>
-            <span data-i18n="term4">只给 Staging 账号“开关 Staging 数据库”的权限，绝对碰不到生产数据库。</span>
+            <b>Secret Manager</b>
+            <span data-i18n="term4"
+              >数据库连接串拆分为 <code>EXTRACTION_PORTAL_DATABASE_URL</code>（Prod）与
+              <code>..._STAGING</code>（Staging）。</span
+            >
           </div>
         </div>
       </section>
@@ -548,210 +495,33 @@
       <section>
         <div class="section-head">
           <span class="section-num" data-i18n="fig2_num">图 2</span>
-          <h2 data-i18n="fig2_title">全自动闭环：来请求就醒，闲置 1 小时就睡</h2>
+          <h2 data-i18n="fig2_title">为什么选择极简常开（Always-On）</h2>
         </div>
         <p class="section-desc" data-i18n="fig2_desc">
-          不再依赖固定上下班时间表，真正做到<strong>按实际使用时长计费</strong>，月费可压到 <strong>\$1–\$5</strong>。
+          用约 <strong>\$10/月</strong> 的 <code>db-f1-micro</code> 固定开销，换取零冷启动等待、零
+          <code>cloud-sql-proxy</code> 报错、零额外调度维护。
         </p>
 
         <div class="diagram-wrap">
-          <svg
-            viewBox="0 0 960 330"
-            xmlns="http://www.w3.org/2000/svg"
-            role="img"
-            aria-label="Auto-Wake and 1h Idle Auto-Stop"
-          >
-            <defs>
-              <marker
-                id="arr-g"
-                viewBox="0 0 10 10"
-                refX="8"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto-start-reverse"
-              >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
-              </marker>
-              <marker
-                id="arr-a"
-                viewBox="0 0 10 10"
-                refX="8"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto-start-reverse"
-              >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
-              </marker>
-            </defs>
-
-            <text x="20" y="24" font-size="13.5" font-weight="800" fill="#047857" data-i18n="svg_f2_a">
-              A. 自动唤醒流程（有人访问时）
+          <svg viewBox="0 0 960 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cost Comparison">
+            <text x="20" y="28" font-size="13" font-weight="700" fill="#0f172a" data-i18n="svg_cost_title">
+              Staging 额外月度成本（Cloud Run 闲置缩容到 0，Firebase 免费额度内）
             </text>
 
-            <rect x="20" y="38" width="160" height="66" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
-            <text
-              x="100"
-              y="64"
-              text-anchor="middle"
-              font-size="12.5"
-              font-weight="700"
-              fill="#0f172a"
-              data-i18n="svg_w1"
-            >
-              1. 打开 Staging
+            <text x="20" y="64" font-size="12.5" font-weight="700" fill="#047857" data-i18n="svg_cost_1">
+              Staging Cloud SQL (db-f1-micro 常开)
             </text>
-            <text x="100" y="84" text-anchor="middle" font-size="11" fill="#475569" data-i18n="svg_w1_s">
-              请求打到后端
+            <rect x="300" y="49" width="220" height="22" rx="6" fill="#10b981" />
+            <text x="535" y="65" font-size="12.5" font-weight="700" fill="#047857" data-i18n="svg_cost_1_v">
+              约 \$10 / 月（1:1 同构，零唤醒延迟）
             </text>
 
-            <line x1="180" y1="71" x2="210" y2="71" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
-
-            <rect x="218" y="38" width="185" height="66" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
-            <text
-              x="310"
-              y="64"
-              text-anchor="middle"
-              font-size="12.5"
-              font-weight="700"
-              fill="#0f172a"
-              data-i18n="svg_w2"
-            >
-              2. 发现 SQL 关着
+            <text x="20" y="100" font-size="12.5" fill="#475569" data-i18n="svg_cost_2">
+              Cloud Run + Firebase Hosting
             </text>
-            <text x="310" y="84" text-anchor="middle" font-size="11" fill="#475569" data-i18n="svg_w2_s">
-              调 Admin API 触发开机
-            </text>
-
-            <line x1="403" y1="71" x2="433" y2="71" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
-
-            <rect x="441" y="38" width="210" height="66" rx="10" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5" />
-            <text
-              x="546"
-              y="64"
-              text-anchor="middle"
-              font-size="12.5"
-              font-weight="700"
-              fill="#92400e"
-              data-i18n="svg_w3"
-            >
-              3. 返回 503 + 自动重试
-            </text>
-            <text x="546" y="84" text-anchor="middle" font-size="11" fill="#78350f" data-i18n="svg_w3_s">
-              页面提示“唤醒中（1–3分钟）”
-            </text>
-
-            <line x1="651" y1="71" x2="681" y2="71" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
-
-            <rect x="689" y="38" width="250" height="66" rx="10" fill="#ecfdf5" stroke="#34d399" stroke-width="2" />
-            <text
-              x="814"
-              y="64"
-              text-anchor="middle"
-              font-size="12.5"
-              font-weight="700"
-              fill="#065f46"
-              data-i18n="svg_w4"
-            >
-              4. 预热完成，正常使用
-            </text>
-            <text x="814" y="84" text-anchor="middle" font-size="11" fill="#047857" data-i18n="svg_w4_s">
-              后续请求毫秒级直连数据库
-            </text>
-
-            <text x="20" y="142" font-size="13.5" font-weight="800" fill="#b45309" data-i18n="svg_f2_b">
-              B. 1 小时无请求自动关机流程（每 1 小时巡检一次）
-            </text>
-
-            <rect x="20" y="156" width="160" height="66" rx="10" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5" />
-            <text
-              x="100"
-              y="182"
-              text-anchor="middle"
-              font-size="12.5"
-              font-weight="700"
-              fill="#0f172a"
-              data-i18n="svg_s1"
-            >
-              1. 闹钟触发巡检
-            </text>
-            <text x="100" y="202" text-anchor="middle" font-size="11" fill="#475569" data-i18n="svg_s1_s">
-              每 1 小时跑一次
-            </text>
-
-            <line x1="180" y1="189" x2="210" y2="189" stroke="#d97706" stroke-width="2" marker-end="url(#arr-a)" />
-
-            <rect x="218" y="156" width="225" height="66" rx="10" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5" />
-            <text
-              x="330"
-              y="179"
-              text-anchor="middle"
-              font-size="12.5"
-              font-weight="700"
-              fill="#0f172a"
-              data-i18n="svg_s2"
-            >
-              2. 检查是否满足 3 个条件
-            </text>
-            <text x="330" y="197" text-anchor="middle" font-size="10.5" fill="#78350f" data-i18n="svg_s2_a">
-              ① 正在运行 ② 已开机 ≥ 60m
-            </text>
-            <text x="330" y="212" text-anchor="middle" font-size="10.5" fill="#78350f" data-i18n="svg_s2_b">
-              ③ 过去 60m HTTP 请求数 = 0
-            </text>
-
-            <line x1="443" y1="189" x2="473" y2="189" stroke="#d97706" stroke-width="2" marker-end="url(#arr-a)" />
-
-            <rect x="481" y="156" width="210" height="66" rx="10" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5" />
-            <text
-              x="586"
-              y="182"
-              text-anchor="middle"
-              font-size="12.5"
-              font-weight="700"
-              fill="#0f172a"
-              data-i18n="svg_s3"
-            >
-              3. 调 Admin API 关机
-            </text>
-            <text x="586" y="202" text-anchor="middle" font-size="11" fill="#475569" data-i18n="svg_s3_s">
-              设为 NEVER，停止计算计费
-            </text>
-
-            <line x1="691" y1="189" x2="721" y2="189" stroke="#d97706" stroke-width="2" marker-end="url(#arr-a)" />
-
-            <rect x="729" y="156" width="210" height="66" rx="10" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5" />
-            <text
-              x="834"
-              y="182"
-              text-anchor="middle"
-              font-size="12.5"
-              font-weight="700"
-              fill="#0f172a"
-              data-i18n="svg_s4"
-            >
-              4. 进入省钱休眠
-            </text>
-            <text x="834" y="202" text-anchor="middle" font-size="11" fill="#475569" data-i18n="svg_s4_s">
-              等待下次请求再次自动唤醒
-            </text>
-
-            <text x="20" y="260" font-size="13" font-weight="700" fill="#0f172a" data-i18n="svg_cost_title">
-              Staging 数据库月度估算对比
-            </text>
-            <text x="20" y="288" font-size="12" fill="#475569" data-i18n="svg_cost_1">24/7 常开（方案 2）</text>
-            <rect x="230" y="274" width="460" height="20" rx="6" fill="#cbd5e1" />
-            <text x="702" y="289" font-size="12.5" font-weight="700" fill="#334155" data-i18n="svg_cost_1_v">
-              约 \$10 – \$30 / 月
-            </text>
-
-            <text x="20" y="318" font-size="12" font-weight="700" fill="#047857" data-i18n="svg_cost_2">
-              自动唤醒 + 1h 闲置关机
-            </text>
-            <rect x="230" y="304" width="95" height="20" rx="6" fill="#10b981" />
-            <text x="337" y="319" font-size="12.5" font-weight="700" fill="#047857" data-i18n="svg_cost_2_v">
-              约 \$1 – \$5 / 月（按实际使用时长计费）
+            <rect x="300" y="85" width="14" height="22" rx="6" fill="#94a3b8" />
+            <text x="326" y="101" font-size="12.5" fill="#475569" data-i18n="svg_cost_2_v">
+              约 \$0 / 月（按实际请求量计费）
             </text>
           </svg>
         </div>
@@ -761,15 +531,14 @@
       <section>
         <div class="section-head">
           <span class="section-num" data-i18n="fig3_num">图 3</span>
-          <h2 data-i18n="fig3_title">发版流转：一次构建，先试菜再上桌</h2>
+          <h2 data-i18n="fig3_title">发版流转：一次构建，启动即自动迁移</h2>
         </div>
         <p class="section-desc" data-i18n="fig3_desc">
-          发版脚本在跑迁移前会先确认 Staging 数据库已唤醒；验证通过后，将<strong>完全相同的镜像 digest</strong>
-          推给生产。
+          由 Reusable GitHub Actions Workflows 统一驱动；不再需要耗时的独立 Cloud Run 迁移 Job。
         </p>
 
         <div class="diagram-wrap">
-          <svg viewBox="0 0 960 124" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Release Flow">
+          <svg viewBox="0 0 960 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Release Flow">
             <defs>
               <marker
                 id="arrow-flow"
@@ -784,409 +553,226 @@
               </marker>
             </defs>
 
-            <rect x="15" y="22" width="165" height="72" rx="10" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5" />
-            <text x="97" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" data-i18n="svg_r1">
+            <rect x="15" y="20" width="185" height="72" rx="10" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5" />
+            <text
+              x="107"
+              y="50"
+              text-anchor="middle"
+              font-size="13"
+              font-weight="700"
+              fill="#0f172a"
+              data-i18n="svg_r1"
+            >
               1. 打包镜像
             </text>
-            <text x="97" y="72" text-anchor="middle" font-size="11" fill="#475569" data-i18n="svg_r1_s">
+            <text x="107" y="70" text-anchor="middle" font-size="11" fill="#475569" data-i18n="svg_r1_s">
               推入 ergonosis-extraction
             </text>
 
-            <line x1="180" y1="58" x2="215" y2="58" stroke="#475569" stroke-width="2" marker-end="url(#arrow-flow)" />
+            <line x1="200" y1="56" x2="240" y2="56" stroke="#475569" stroke-width="2" marker-end="url(#arrow-flow)" />
 
-            <rect x="223" y="22" width="195" height="72" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
+            <rect x="248" y="20" width="210" height="72" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
             <text
-              x="320"
-              y="52"
+              x="353"
+              y="50"
               text-anchor="middle"
               font-size="13"
               font-weight="700"
               fill="#065f46"
               data-i18n="svg_r2"
             >
-              2. 启动自动迁移
+              2. 部署 Staging 后端
             </text>
-            <text x="320" y="72" text-anchor="middle" font-size="11" fill="#047857" data-i18n="svg_r2_s">
-              pg_advisory_lock 防并发
+            <text x="353" y="70" text-anchor="middle" font-size="11" fill="#047857" data-i18n="svg_r2_s">
+              启动时 pg_advisory_lock 自动迁移
             </text>
 
-            <line x1="418" y1="58" x2="453" y2="58" stroke="#475569" stroke-width="2" marker-end="url(#arrow-flow)" />
+            <line x1="458" y1="56" x2="498" y2="56" stroke="#475569" stroke-width="2" marker-end="url(#arrow-flow)" />
 
-            <rect x="461" y="22" width="185" height="72" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
+            <rect x="506" y="20" width="195" height="72" rx="10" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
             <text
-              x="553"
-              y="52"
+              x="603"
+              y="50"
               text-anchor="middle"
               font-size="13"
               font-weight="700"
               fill="#065f46"
               data-i18n="svg_r3"
             >
-              3. 部署与验证
+              3. 部署 Staging 前端
             </text>
-            <text x="553" y="72" text-anchor="middle" font-size="11" fill="#047857" data-i18n="svg_r3_s">
-              Staging 前后端联调测试
+            <text x="603" y="70" text-anchor="middle" font-size="11" fill="#047857" data-i18n="svg_r3_s">
+              占位符注入并联调验证
             </text>
 
-            <line x1="646" y1="58" x2="681" y2="58" stroke="#475569" stroke-width="2" marker-end="url(#arrow-flow)" />
+            <line x1="701" y1="56" x2="741" y2="56" stroke="#475569" stroke-width="2" marker-end="url(#arrow-flow)" />
 
-            <rect x="689" y="22" width="250" height="72" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+            <rect x="749" y="20" width="195" height="72" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
             <text
-              x="814"
-              y="52"
+              x="846"
+              y="50"
               text-anchor="middle"
               font-size="13"
               font-weight="700"
               fill="#1d4ed8"
               data-i18n="svg_r4"
             >
-              4. 原样升级到 Prod
+              4. 同步发布到 Prod
             </text>
-            <text x="814" y="72" text-anchor="middle" font-size="11" fill="#2563eb" data-i18n="svg_r4_s">
-              按同一镜像 digest 推生产
+            <text x="846" y="70" text-anchor="middle" font-size="11" fill="#2563eb" data-i18n="svg_r4_s">
+              同套 Workflow 切 app_env=prod
             </text>
           </svg>
         </div>
       </section>
 
-      <!-- Section 4: Review Checklist -->
+      <!-- Section 4 -->
       <section>
         <div class="section-head">
-          <span class="section-num" data-i18n="sec4_num">审查清单</span>
-          <h2 data-i18n="sec4_title">落地每一步具体改动（供审查确认）</h2>
+          <span class="section-num" data-i18n="sec4_num">清单</span>
+          <h2 data-i18n="sec4_title">已落地配置与代码清单</h2>
         </div>
-        <p class="section-desc" data-i18n="sec4_desc">
-          以下列出每一步将新建或修改的 GCP 资源、权限（IAM）及仓库文件，确认无误后即可按顺序执行。
-        </p>
+        <p class="section-desc" data-i18n="sec4_desc">所有改动均与生产环境（Prod）隔离。</p>
 
         <div class="review-list">
-          <!-- Step 1 -->
           <div class="review-card">
             <div class="review-card-head">
               <div class="review-title">
-                <span class="step-badge">STEP 1</span>
-                <h3 data-i18n="s1_title">创建 Staging 数据库、独立账号与 Secrets</h3>
+                <span class="step-badge">1</span>
+                <h3 data-i18n="s1_title">GCP 基础资源与 Secret 隔离</h3>
               </div>
-              <span class="impact-pill" data-i18n="impact_none">对 Prod 影响：零影响（纯新增）</span>
+              <span class="impact-pill" data-i18n="s1_tag">已完成</span>
             </div>
-            <div class="review-grid">
-              <div class="review-col">
-                <h4 data-i18n="col_gcp">GCP 资源 &amp; IAM 改动</h4>
-                <ul data-i18n="s1_gcp">
-                  <li>
-                    新建 Cloud SQL 实例
-                    <code>extraction-portal-sql-staging</code
-                    >（<code>POSTGRES_18</code>、<code>db-f1-micro</code>、<code>us-central1</code>、挂载到
-                    <code>default</code> VPC 内网）。
-                  </li>
-                  <li>
-                    新建数据库 <code>portal</code> 与独立 DB 用户，并在 Secret Manager 新建独立密钥
-                    <code>EXTRACTION_PORTAL_DATABASE_URL_STAGING</code>（通过 <code>cloudrun.yaml</code> 的
-                    <code>__DATABASE_URL_SECRET_PLACEHOLDER__</code> 注入，与 Prod 的
-                    <code>EXTRACTION_PORTAL_DATABASE_URL</code> 隔离）。
-                  </li>
-                  <li>
-                    新建 Service Account <code>extraction-portal-run-staging</code>（严格遵循
-                    <code>&lt;prod&gt;-staging</code> 命名，对应 Prod 的 <code>extraction-portal-run</code>）。
-                  </li>
-                  <li>
-                    <strong>访问资源范围</strong>：① <strong>Cloud SQL</strong>（<code>roles/cloudsql.client</code> 连库
-                    + 限定 <code>extraction-portal-sql-staging</code> 的启停权限）；②
-                    <strong>Secret Manager</strong>（仅读取 <code>-staging</code> 密钥）；③
-                    <strong>Cloud Workflows</strong>（Prod 有 <code>roles/workflows.invoker</code>，Staging
-                    按最小权限按需授予）。
-                  </li>
-                  <li>
-                    <strong>命名建议</strong>：若未来想统一替换略显模糊的 <code>-run</code>，推荐改为按职责命名的
-                    <code>extraction-portal-backend</code> / <code>extraction-portal-backend-staging</code>（或
-                    <code>-api</code> / <code>-api-staging</code>）。
-                  </li>
-                </ul>
-              </div>
-              <div class="review-col">
-                <h4 data-i18n="col_repo">仓库代码 / 配置改动</h4>
-                <ul data-i18n="s1_repo">
-                  <li>
-                    <strong>已完成</strong
-                    >：<code>.env</code>（公共默认，<code>ENABLE_SQL_AUTO_WAKE=false</code>）、<code>.env.dev</code>、<code>.env.staging</code>（<code>ENABLE_SQL_AUTO_WAKE=true</code>）、<code>.env.prod</code>、<code>APP_ENV</code>、<code>Dockerfile</code>、<code
-                      >cloudrun.yaml</code
-                    >
-                    及 Reusable CI Workflows。
-                  </li>
-                </ul>
-              </div>
-            </div>
+            <ul data-i18n="s1_list">
+              <li>
+                Cloud
+                SQL：<code>extraction-portal-sql-staging</code>（<code>POSTGRES_18</code>、<code>db-f1-micro</code>、<code>us-central1</code>、<code>activationPolicy=ALWAYS</code>）。
+              </li>
+              <li>
+                Service Account：<code>extraction-portal-run-staging</code>（已授
+                <code>roles/cloudsql.client</code> 及共享 Secret 只读权限）。
+              </li>
+              <li>
+                Secret Manager：独立密钥 <code>EXTRACTION_PORTAL_DATABASE_URL_STAGING</code>，通过
+                <code>cloudrun.yaml</code> 占位符注入。
+              </li>
+              <li>Firebase Hosting：已创建站点 <code>ergonosis-extraction-portal-staging</code>。</li>
+            </ul>
           </div>
 
-          <!-- Step 2 -->
           <div class="review-card">
             <div class="review-card-head">
               <div class="review-title">
-                <span class="step-badge">STEP 2</span>
-                <h3 data-i18n="s2_title">实现自动唤醒（后端中间件 + 前端等待重试）</h3>
+                <span class="step-badge">2</span>
+                <h3 data-i18n="s2_title">多环境配置与 CI/CD Reusable Workflows</h3>
               </div>
-              <span class="impact-pill" data-i18n="impact_flag">对 Prod 影响：零影响（由环境变量开关控制）</span>
+              <span class="impact-pill" data-i18n="s2_tag">已完成</span>
             </div>
-            <div class="review-grid">
-              <div class="review-col">
-                <h4 data-i18n="col_gcp">GCP 资源 &amp; IAM 改动</h4>
-                <ul data-i18n="s2_gcp">
-                  <li>
-                    无新增 GCP 资源；依赖 Step 1 授予的 Cloud SQL Admin API <code>instances.patch</code>（限定 staging
-                    实例）权限。
-                  </li>
-                </ul>
-              </div>
-              <div class="review-col">
-                <h4 data-i18n="col_repo">仓库代码 / 配置改动</h4>
-                <ul data-i18n="s2_repo">
-                  <li>
-                    <strong
-                      >后端（仅当 <code>ENABLE_SQL_AUTO_WAKE=true</code> 时生效，默认兜底 <code>false</code>）</strong
-                    >：捕获数据库连接不可用异常 → 异步调用 Cloud SQL Admin API 将 <code>activationPolicy</code> 设为
-                    <code>ALWAYS</code>（带防抖）→ 返回 HTTP <code>503</code>（含 <code>Retry-After: 60</code> 与
-                    <code>{"status":"waking_up"}</code>）。
-                  </li>
-                  <li>
-                    <strong>前端（<code>portal/</code>）</strong>：拦截 <code>503 waking_up</code> 响应，展示“Staging
-                    数据库正在唤醒（约 1–3 分钟）”提示并自动定时重试。
-                  </li>
-                </ul>
-              </div>
-            </div>
+            <ul data-i18n="s2_list">
+              <li>
+                环境文件：<code>.env</code>（公共默认）、<code>.env.dev</code>（本地）、<code>.env.staging</code>（云端测试）、<code>.env.prod</code>（云端线上），由
+                <code>src/env.py</code> 的 <code>APP_ENV</code> 控制加载。
+              </li>
+              <li>
+                部署模板：<code>infra/portal/cloudrun.yaml</code> 与 <code>firebase.json</code> 使用占位符，由
+                <code>_reusable-deploy-portal-backend.yaml</code> 与
+                <code>_reusable-deploy-portal-frontend.yaml</code> 按 <code>app_env</code> 注入。
+              </li>
+            </ul>
           </div>
 
-          <!-- Step 3 -->
           <div class="review-card">
             <div class="review-card-head">
               <div class="review-title">
-                <span class="step-badge">STEP 3</span>
-                <h3 data-i18n="s3_title">部署 1 小时无请求自动关机（Idle Stopper）</h3>
+                <span class="step-badge">3</span>
+                <h3 data-i18n="s3_title">启动自动迁移（替代独立 Migrate Job）</h3>
               </div>
-              <span class="impact-pill" data-i18n="impact_none">对 Prod 影响：零影响（纯新增）</span>
+              <span class="impact-pill" data-i18n="s3_tag">已完成</span>
             </div>
-            <div class="review-grid">
-              <div class="review-col">
-                <h4 data-i18n="col_gcp">GCP 资源 &amp; IAM 改动</h4>
-                <ul data-i18n="s3_gcp">
-                  <li>新建 Cloud Run Job <code>staging-sql-idle-stopper</code>。</li>
-                  <li>
-                    授予 <code>roles/monitoring.viewer</code>（只读查询 Cloud Run 请求数）及 Staging SQL
-                    实例的关机权限。
-                  </li>
-                  <li>新建 Cloud Scheduler 任务（Cron：<code>0 * * * *</code>），每 1 小时触发一次上述 Job。</li>
-                </ul>
-              </div>
-              <div class="review-col">
-                <h4 data-i18n="col_repo">仓库代码 / 配置改动</h4>
-                <ul data-i18n="s3_repo">
-                  <li>
-                    新增脚本 <code>scripts/staging_sql_idle_stopper.py</code>：检查 ① 实例为 <code>RUNNABLE</code>、②
-                    本次开机已满 60 分钟、③ 过去 60 分钟 <code>extraction-portal-staging</code> 的 Cloud Monitoring
-                    请求数为 <code>0</code>；全部满足则调用 Admin API 设为 <code>NEVER</code>。
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <!-- Step 4 -->
-          <div class="review-card">
-            <div class="review-card-head">
-              <div class="review-title">
-                <span class="step-badge">STEP 4</span>
-                <h3 data-i18n="s4_title">部署 Staging Cloud Run（启动自动迁移）</h3>
-              </div>
-              <span class="impact-pill" data-i18n="impact_names">对 Prod 影响：零影响（独立服务名与 Job 名）</span>
-            </div>
-            <div class="review-grid">
-              <div class="review-col">
-                <h4 data-i18n="col_gcp">GCP 资源 &amp; IAM 改动</h4>
-                <ul data-i18n="s4_gcp">
-                  <li>
-                    新建 Cloud Run Service
-                    <code>extraction-portal-staging</code>（<code>us-central1</code>、<code>minScale=0</code>、<code
-                      >default</code
-                    >
-                    VPC、注入 <code>APP_ENV=staging</code>，自动加载 <code>ENABLE_SQL_AUTO_WAKE=true</code>）。
-                  </li>
-                  <li>不再需要独立的 <code>extraction-portal-migrate-staging</code> Cloud Run Job。</li>
-                </ul>
-              </div>
-              <div class="review-col">
-                <h4 data-i18n="col_repo">仓库代码 / 配置改动</h4>
-                <ul data-i18n="s4_repo">
-                  <li>
-                    <strong>已完成</strong>：<code>src/api/startup_migrate.py</code> 在应用启动时通过 PostgreSQL
-                    <code>pg_advisory_lock</code> 自动执行 <code>alembic upgrade</code>；若冷启动时 Staging SQL
-                    休眠则安全跳过，待唤醒后首次请求自动补跑。
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <!-- Step 5 -->
-          <div class="review-card">
-            <div class="review-card-head">
-              <div class="review-title">
-                <span class="step-badge">STEP 5</span>
-                <h3 data-i18n="s5_title">配置 Firebase Hosting 占位符部署与端到端验收</h3>
-              </div>
-              <span class="impact-pill" data-i18n="impact_fb"
-                >对 Prod 影响：仅改写 firebase.json 结构，Prod 路由不变</span
-              >
-            </div>
-            <div class="review-grid">
-              <div class="review-col">
-                <h4 data-i18n="col_fb">GCP / Firebase 资源改动</h4>
-                <ul data-i18n="s5_gcp">
-                  <li>在 Firebase Hosting 新建站点 <code>ergonosis-extraction-portal-staging</code>。</li>
-                </ul>
-              </div>
-              <div class="review-col">
-                <h4 data-i18n="col_repo">仓库代码 / 配置改动</h4>
-                <ul data-i18n="s5_repo">
-                  <li>
-                    <strong>已完成</strong>：<code>firebase.json</code> 已改为占位符模式（<code
-                      >__FIREBASE_SITE_PLACEHOLDER__</code
-                    >
-                    / <code>__CLOUD_RUN_SERVICE_PLACEHOLDER__</code>），由前端 Reusable Workflow 按
-                    <code>app_env</code> 自动注入目标站点与后端。
-                  </li>
-                  <li>
-                    验收项：① 关机状态下访问 Staging 触发自动唤醒并成功加载；② 正常读写 Staging 库；③ 闲置 1
-                    小时后确认自动关机；④ 确认 Prod 服务与数据零变化。
-                  </li>
-                </ul>
-              </div>
-            </div>
+            <ul data-i18n="s3_list">
+              <li>
+                <code>src/api/startup_migrate.py</code>：在 <code>app.app_context()</code> 内通过 PostgreSQL
+                <code>pg_advisory_lock</code>（锁 ID 配置在 <code>.env</code> 的
+                <code>MIGRATION_ADVISORY_LOCK_ID</code>）执行 <code>alembic upgrade</code>。
+              </li>
+              <li>
+                已移除旧的 <code>deploy/migrate-portal-database.sh</code> 与 <code>deploy/render-sql-job.py</code>。
+              </li>
+            </ul>
           </div>
         </div>
       </section>
 
-      <footer data-i18n="footer">
-        基于当前项目 <code>auspicious-silo-492102-j6</code> 实际资源生成 · 方案 3（自动唤醒 + 1 小时闲置自动关机）
-      </footer>
+      <footer data-i18n="footer">基于项目 <code>auspicious-silo-492102-j6</code> 实际落地配置生成 · 极简常开版</footer>
     </div>
 
     <script>
       const I18N = {
         en: {
-          doc_title: 'Staging Plan 3 Visual Report — Auto-Wake + 1h Idle Auto-Stop',
-          eyebrow: 'GCP Architecture Plan · Option 3 (Fully Automated)',
-          h1: 'A Self-Lighting Test Kitchen in the Same Building',
-          lead: 'Without creating a new GCP project, build a physically isolated Staging stack inside <code>auspicious-silo-492102-j6</code> (<code>us-central1</code>): <strong>auto-wakes the database on incoming requests and auto-stops after 1 hour of zero traffic</strong>.',
+          doc_title: 'Staging Architecture Report — Isolated Always-On Stack',
+          eyebrow: 'GCP Architecture · Simplified Always-On (Implemented)',
+          h1: 'A 1:1 Isolated Test Kitchen in the Same Building',
+          lead: 'Without creating a new GCP project, run a physically isolated Staging stack inside <code>auspicious-silo-492102-j6</code> (<code>us-central1</code>): <strong>always-on low-tier Cloud SQL (<code>db-f1-micro</code>), Cloud Run scaling to 0, and automatic startup migrations</strong>.',
           analogy_main:
-            '<strong>Everyday Analogy:</strong> Think of Staging as a separate test kitchen with a <strong>motion-sensor breaker</strong>. When someone opens the door (an HTTP request arrives) and the breaker is off, it flips on automatically and shows a preheating notice; if nobody enters for 60 minutes, the smart meter flips it back off.',
-          analogy_boundary:
-            'Analogy boundary: Flipping the Cloud SQL breaker on takes 1–3 minutes to warm up. The first request after sleep gets a <code>503</code> (frontend shows "Waking up, retrying automatically") until the database is ready.',
+            '<strong>Everyday Analogy:</strong> Think of Staging as a separate test kitchen in the same building—identical equipment (<code>cloud-sql-proxy</code>), separate pantry (<code>db-f1-micro</code>), and separate address, without any auto-sleep/wake-up delay.',
           fig1_num: 'Fig 1',
-          fig1_title: 'Architecture Overview: Two Isolated Lanes + Idle Patrol',
+          fig1_title: 'Architecture Overview: 1:1 Parity & Physical Isolation',
           fig1_desc:
-            'Prod (blue) and Staging (green) are isolated end-to-end from URL to database; <code>mcp-server</code> and pipeline jobs remain untouched.',
+            'Prod and Staging are isolated end-to-end from URL to Cloud SQL; <code>mcp-server</code> and pipeline jobs remain untouched.',
           svg_proj: 'GCP Project: auspicious-silo-492102-j6 (Region: us-central1)',
-          svg_prod_lane: 'Production (Prod · 24/7 Always On)',
+          svg_prod_lane: 'Production (Prod · APP_ENV=prod)',
           svg_vpc: 'Private VPC',
           svg_prod_sql: 'Cloud SQL (Always On)',
-          svg_stg_lane: 'Staging (Physically Isolated + Auto-Wake / 1h Idle Auto-Stop)',
-          svg_stg_fb: 'Firebase Hosting (New)',
-          svg_stg_cr: 'Cloud Run + Job (New)',
-          svg_stg_cr_sub: 'Auto-wake middleware + dedicated SA',
-          svg_vpc_wake: 'VPC / Wake',
-          svg_stg_sql: 'Cloud SQL (Auto Start/Stop)',
-          svg_stg_sql_sub: 'db-f1-micro · Stops after 1h idle',
-          svg_idle_label: 'Idle Patrol:',
-          svg_idle_text:
-            'Cloud Scheduler (hourly) → staging-sql-idle-stopper → Check Monitoring (0 reqs/1h) → Stop SQL',
-          svg_shared_title: 'Shared Foundation (Zero Extra Isolation Cost)',
+          svg_stg_lane: 'Staging (APP_ENV=staging)',
+          svg_stg_sql: 'Cloud SQL (Always On)',
+          svg_shared_title: 'Shared Foundation (Zero Extra Cost)',
           svg_shared_text:
             'Artifact Registry: ergonosis-extraction (same image)  |  VPC: default  |  Untouched: mcp-server & Pipeline Jobs',
           term1:
-            "Google's official control API to set Cloud SQL to running (<code>ALWAYS</code>) or stopped (<code>NEVER</code>).",
+            'Encrypted sidecar proxy for Cloud Run; works reliably with an always-on DB and keeps 1:1 parity with Prod.',
           term2:
-            'Cloud metrics service tracking how many requests <code>extraction-portal-staging</code> received in the past hour.',
+            'PostgreSQL distributed lock ensuring only one instance runs <code>alembic upgrade</code> at startup, removing the need for a separate migrate Job.',
           term3:
-            'Cloud cron alarm that triggers the idle-check job every 1 hour (virtually free; first 3 jobs/mo are free).',
-          term4_title: 'Least Privilege',
-          term4: "Staging's service account can only start/stop the Staging DB and can never touch Production.",
+            'Selects <code>dev</code> / <code>staging</code> / <code>prod</code> and loads the matching <code>.env.{APP_ENV}</code>.',
+          term4:
+            'Database URLs are split into <code>EXTRACTION_PORTAL_DATABASE_URL</code> (Prod) and <code>..._STAGING</code> (Staging).',
           fig2_num: 'Fig 2',
-          fig2_title: 'Closed-Loop Automation: Wake on Request, Sleep After 1h Idle',
+          fig2_title: 'Why Always-On Wins on Simplicity',
           fig2_desc:
-            'No fixed office-hour schedule needed—pay only for actual active hours, keeping Staging SQL around <strong>\\$1–\\$5/month</strong>.',
-          svg_f2_a: 'A. Auto-Wake Flow (When a User Visits Staging)',
-          svg_w1: '1. Open Staging',
-          svg_w1_s: 'Request hits backend',
-          svg_w2: '2. Detect SQL Stopped',
-          svg_w2_s: 'Call Admin API to start',
-          svg_w3: '3. Return 503 + Auto-Retry',
-          svg_w3_s: 'UI shows "Waking up (1–3m)"',
-          svg_w4: '4. Ready for Normal Use',
-          svg_w4_s: 'Subsequent requests hit DB directly',
-          svg_f2_b: 'B. 1-Hour Idle Auto-Stop Flow (Checked Every 1 Hour)',
-          svg_s1: '1. Hourly Patrol',
-          svg_s1_s: 'Runs every 1 hour',
-          svg_s2: '2. Check 3 Conditions',
-          svg_s2_a: '① Currently RUNNABLE ② Up ≥ 60m',
-          svg_s2_b: '③ 0 HTTP requests in past 60m',
-          svg_s3: '3. Stop via Admin API',
-          svg_s3_s: 'Set NEVER, stop compute billing',
-          svg_s4: '4. Idle Sleep Mode',
-          svg_s4_s: 'Waits for next request to auto-wake',
-          svg_cost_title: 'Estimated Monthly Staging Cloud SQL Cost',
-          svg_cost_1: '24/7 Always On (Option 2)',
-          svg_cost_1_v: '~\\$10 – \\$30 / mo',
-          svg_cost_2: 'Auto-Wake + 1h Idle Stop',
-          svg_cost_2_v: '~\\$1 – \\$5 / mo (pay per actual usage)',
+            'For ~<strong>\\$10/month</strong> (<code>db-f1-micro</code>), you get zero cold-start wake delay, zero <code>cloud-sql-proxy</code> 409 errors, and zero scheduler maintenance.',
+          svg_cost_title: 'Estimated Monthly Staging Cost (Cloud Run scales to 0; Firebase within free tier)',
+          svg_cost_1: 'Staging Cloud SQL (db-f1-micro)',
+          svg_cost_1_v: '~\\$10 / mo (1:1 parity, zero wake delay)',
+          svg_cost_2: 'Cloud Run + Firebase Hosting',
+          svg_cost_2_v: '~\\$0 / mo (pay per request)',
           fig3_num: 'Fig 3',
-          fig3_title: 'Release Flow: Build Once, Verify in Staging, Promote to Prod',
-          fig3_desc:
-            'The deploy script ensures Staging SQL is awake before running migrations, then promotes the <strong>exact same image digest</strong> to Prod.',
+          fig3_title: 'Release Flow: Build Once, Auto-Migrate at Startup',
+          fig3_desc: 'Driven by Reusable GitHub Actions Workflows; no slow pre-deploy Cloud Run migrate Job.',
           svg_r1: '1. Build Image',
           svg_r1_s: 'Push to ergonosis-extraction',
-          svg_r2: '2. Auto-Migrate',
-          svg_r2_s: 'pg_advisory_lock on startup',
-          svg_r3: '3. Deploy & Verify',
-          svg_r3_s: 'Test Staging frontend + API',
+          svg_r2: '2. Deploy Staging API',
+          svg_r2_s: 'pg_advisory_lock auto-migrate',
+          svg_r3: '3. Deploy Staging FE',
+          svg_r3_s: 'Patch placeholders & verify',
           svg_r4: '4. Promote to Prod',
-          svg_r4_s: 'Deploy identical image digest',
-          sec4_num: 'Review',
-          sec4_title: 'Detailed Implementation Plan (For Your Review)',
-          sec4_desc:
-            'Exact GCP resources, IAM permissions, and repository file changes per step. Nothing touches Production.',
-          col_gcp: 'GCP Resources & IAM',
-          col_repo: 'Repo Code & Config',
-          col_fb: 'GCP / Firebase Resources',
-          impact_none: 'Prod Impact: None (New resources only)',
-          impact_flag: 'Prod Impact: None (Gated by env flag)',
-          impact_names: 'Prod Impact: None (Separate service & job)',
-          impact_fb: 'Prod Impact: firebase.json structure only; Prod route unchanged',
-          s1_title: 'Create Staging DB, Dedicated SA & Secrets',
-          s1_gcp:
-            "<li>Create Cloud SQL <code>extraction-portal-sql-staging</code> (<code>POSTGRES_18</code>, <code>db-f1-micro</code>, <code>us-central1</code>, private IP in <code>default</code> VPC).</li><li>Create database <code>portal</code>, a dedicated DB user, and a separate Secret Manager key <code>EXTRACTION_PORTAL_DATABASE_URL_STAGING</code> (injected via <code>__DATABASE_URL_SECRET_PLACEHOLDER__</code> in <code>cloudrun.yaml</code>, isolated from Prod's <code>EXTRACTION_PORTAL_DATABASE_URL</code>).</li><li>Create Service Account <code>extraction-portal-run-staging</code> (strictly following <code>&lt;prod&gt;-staging</code>, matching <code>extraction-portal-run</code>).</li><li><strong>Resource Access Scope</strong>: ① <strong>Cloud SQL</strong> (<code>roles/cloudsql.client</code> + start/stop scoped to <code>extraction-portal-sql-staging</code>); ② <strong>Secret Manager</strong> (<code>-staging</code> secrets only); ③ <strong>Cloud Workflows</strong> (Prod has <code>roles/workflows.invoker</code>; omit in Staging unless needed).</li><li><strong>Naming Note</strong>: To replace the vague <code>-run</code> suffix in the future, consider <code>extraction-portal-backend</code> / <code>extraction-portal-backend-staging</code> (or <code>-api</code>).</li>",
-          s1_repo:
-            '<li><strong>Done</strong>: <code>.env</code> (shared defaults, <code>ENABLE_SQL_AUTO_WAKE=false</code>), <code>.env.dev</code>, <code>.env.staging</code> (<code>ENABLE_SQL_AUTO_WAKE=true</code>), <code>.env.prod</code>, <code>APP_ENV</code>, <code>Dockerfile</code>, <code>cloudrun.yaml</code>, and Reusable CI Workflows.</li>',
-          s2_title: 'Implement Auto-Wake (Backend Middleware + Frontend Retry)',
-          s2_gcp:
-            '<li>No new GCP resources; uses the scoped Cloud SQL Admin API <code>instances.patch</code> permission from Step 1.</li>',
-          s2_repo:
-            '<li><strong>Backend (active only when <code>ENABLE_SQL_AUTO_WAKE=true</code>, defaults to <code>false</code>)</strong>: Catch DB unavailable errors → trigger Cloud SQL Admin API <code>activationPolicy=ALWAYS</code> (debounced) → return HTTP <code>503</code> (<code>Retry-After: 60</code>, <code>{"status":"waking_up"}</code>).</li><li><strong>Frontend (<code>portal/</code>)</strong>: Intercept <code>503 waking_up</code>, show "Waking up Staging DB (1–3 min)" banner, and auto-retry.</li>',
-          s3_title: 'Deploy 1-Hour Idle Auto-Stop (Idle Stopper)',
-          s3_gcp:
-            '<li>Create Cloud Run Job <code>staging-sql-idle-stopper</code>.</li><li>Grant <code>roles/monitoring.viewer</code> (read-only request count) and scoped stop permission on Staging SQL.</li><li>Create Cloud Scheduler job (Cron: <code>0 * * * *</code>) to run every 1 hour.</li>',
-          s3_repo:
-            '<li>Add <code>scripts/staging_sql_idle_stopper.py</code>: verify ① instance is <code>RUNNABLE</code>, ② uptime ≥ 60 min, ③ 0 HTTP requests to <code>extraction-portal-staging</code> in Cloud Monitoring over the past 60 min; if all true, set <code>activationPolicy=NEVER</code>.</li>',
-          s4_title: 'Deploy Staging Cloud Run (Startup Auto-Migrate)',
-          s4_gcp:
-            '<li>Create Cloud Run Service <code>extraction-portal-staging</code> (<code>us-central1</code>, <code>minScale=0</code>, <code>default</code> VPC, <code>APP_ENV=staging</code> which loads <code>ENABLE_SQL_AUTO_WAKE=true</code>).</li><li>No separate <code>extraction-portal-migrate-staging</code> Cloud Run Job needed.</li>',
-          s4_repo:
-            '<li><strong>Done</strong>: <code>src/api/startup_migrate.py</code> runs <code>alembic upgrade</code> at startup under PostgreSQL <code>pg_advisory_lock</code>; defers cleanly if Staging SQL is asleep and runs on first request after wake-up.</li>',
-          s5_title: 'Configure Firebase Hosting Placeholders & End-to-End Verification',
-          s5_gcp: '<li>Create Firebase Hosting site <code>ergonosis-extraction-portal-staging</code>.</li>',
-          s5_repo:
-            '<li><strong>Done</strong>: <code>firebase.json</code> uses placeholders (<code>__FIREBASE_SITE_PLACEHOLDER__</code> / <code>__CLOUD_RUN_SERVICE_PLACEHOLDER__</code>) patched by the frontend Reusable Workflow per <code>app_env</code>.</li><li>Verify: ① sleeping Staging wakes on visit; ② normal CRUD works; ③ auto-stops after 1h idle; ④ Prod is untouched.</li>',
+          svg_r4_s: 'Same workflow with app_env=prod',
+          sec4_num: 'Checklist',
+          sec4_title: 'Implemented Config & Code Summary',
+          sec4_desc: 'All changes are isolated from Production.',
+          s1_title: 'GCP Resources & Secret Isolation',
+          s1_tag: 'Done',
+          s1_list:
+            '<li>Cloud SQL: <code>extraction-portal-sql-staging</code> (<code>POSTGRES_18</code>, <code>db-f1-micro</code>, <code>us-central1</code>, <code>activationPolicy=ALWAYS</code>).</li><li>Service Account: <code>extraction-portal-run-staging</code> (with <code>roles/cloudsql.client</code> and shared Secret access).</li><li>Secret Manager: dedicated <code>EXTRACTION_PORTAL_DATABASE_URL_STAGING</code> injected via <code>cloudrun.yaml</code> placeholder.</li><li>Firebase Hosting: site <code>ergonosis-extraction-portal-staging</code> created.</li>',
+          s2_title: 'Multi-Env Config & Reusable CI/CD Workflows',
+          s2_tag: 'Done',
+          s2_list:
+            '<li>Env files: <code>.env</code> (shared), <code>.env.dev</code> (local), <code>.env.staging</code> (staging), <code>.env.prod</code> (prod), selected by <code>APP_ENV</code> in <code>src/env.py</code>.</li><li>Templates: <code>infra/portal/cloudrun.yaml</code> and <code>firebase.json</code> use placeholders patched by <code>_reusable-deploy-portal-{backend,frontend}.yaml</code>.</li>',
+          s3_title: 'Startup Auto-Migration (Replaces Migrate Job)',
+          s3_tag: 'Done',
+          s3_list:
+            '<li><code>src/api/startup_migrate.py</code>: runs <code>alembic upgrade</code> inside <code>app.app_context()</code> under PostgreSQL <code>pg_advisory_lock</code> (<code>MIGRATION_ADVISORY_LOCK_ID</code> in <code>.env</code>).</li><li>Removed obsolete <code>deploy/migrate-portal-database.sh</code> and <code>deploy/render-sql-job.py</code>.</li>',
           footer:
-            'Generated from live resources in <code>auspicious-silo-492102-j6</code> · Option 3 (Auto-Wake + 1h Idle Auto-Stop)',
+            'Generated from live configuration in <code>auspicious-silo-492102-j6</code> · Simplified Always-On Stack',
         },
       }
 

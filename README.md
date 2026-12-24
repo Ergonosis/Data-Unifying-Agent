@@ -27,9 +27,9 @@ Data-Extraction-Layer/
 └── migrations/                   # Flask-Migrate / Alembic migrations
 ```
 
-The tracked root `.env` contains shared non-secret defaults (`ENABLE_SQL_AUTO_WAKE=false`).
+The tracked root `.env` contains shared non-secret defaults.
 `.env.dev` holds local development settings; `.env.staging` holds cloud staging settings
-(`ENABLE_SQL_AUTO_WAKE=true`) and staging deploy configs; `.env.prod` holds cloud
+and staging deploy configs; `.env.prod` holds cloud
 production settings and prod deploy configs. Keep local credentials in the gitignored `.env.secret`.
 Configuration precedence is process environment, `.env.secret`, `.env.<APP_ENV>`, then `.env`;
 missing files are skipped and existing values are never overwritten. Python requires

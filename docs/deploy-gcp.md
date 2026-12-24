@@ -14,26 +14,21 @@ Same-origin cookies work because Hosting rewrites `/api/**` to Cloud Run and the
 
 ## What is in git
 
-| Path                                             | Role                                                                                            |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `infra/portal/Dockerfile`                        | API-only Python/gunicorn image (no SPA)                                                         |
-| `infra/portal/cloudrun.yaml`                     | Cloud Run Service spec (image digest patched by CI)                                             |
-| `firebase.json`                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP                                    |
-| `.github/workflows/deploy-portal-backend*.yaml`  | Build & deploy API via `_reusable-deploy-portal-backend.yaml` (Prod & Staging)                  |
-| `.github/workflows/deploy-portal-frontend*.yaml` | Build SPA & deploy Hosting via `_reusable-deploy-portal-frontend.yaml` (Prod & Staging)         |
-| `src/api/startup_migrate.py`                     | Concurrency-safe startup Alembic migrations (`pg_advisory_lock`)                                |
-| `src/api/sql_auto_wake.py`                       | Staging Cloud SQL auto-wake (`ENABLE_SQL_AUTO_WAKE=true`)                                       |
-| `scripts/staging_sql_idle_stopper.py`            | Scheduled check to stop staging Cloud SQL after a configured idle duration with no new requests |
-| `deploy/build-portal-local.sh` / `.ps1`          | Local `portal/dist` build (bun)                                                                 |
+| Path                                             | Role                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `infra/portal/Dockerfile`                        | API-only Python/gunicorn image (no SPA)                                                 |
+| `infra/portal/cloudrun.yaml`                     | Cloud Run Service spec (image digest patched by CI)                                     |
+| `firebase.json`                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP                            |
+| `.github/workflows/deploy-portal-backend*.yaml`  | Build & deploy API via `_reusable-deploy-portal-backend.yaml` (Prod & Staging)          |
+| `.github/workflows/deploy-portal-frontend*.yaml` | Build SPA & deploy Hosting via `_reusable-deploy-portal-frontend.yaml` (Prod & Staging) |
+| `src/api/startup_migrate.py`                     | Concurrency-safe startup Alembic migrations (`pg_advisory_lock`)                        |
+| `deploy/build-portal-local.sh` / `.ps1`          | Local `portal/dist` build (bun)                                                         |
 
 `.env` holds shared non-secret defaults; `.env.staging` and `.env.prod` hold environment-specific runtime and deployment parameters used by workflows (`.env.dev` is local-only).
 
-## Staging automation & startup migrations
+## Startup migrations
 
-- **Startup migrations (`src/api/startup_migrate.py`)**: On PostgreSQL, `create_app()` runs `alembic upgrade head` once per process under `pg_advisory_lock`, eliminating the need for a blocking pre-deploy Cloud Run migrate Job. If Staging Cloud SQL is asleep at cold start, migration defers safely and runs on the first request after wake-up.
-- **Startup probe (`STARTUP_PROBE_PATH`)**: Defaults to `/api/ready` in `.env` (used by Prod), overridden to `/api/health` in `.env.staging` so Cloud Run cold starts succeed while Staging Cloud SQL is asleep and incoming requests can trigger auto-wake.
-- **Auto-wake (`ENABLE_SQL_AUTO_WAKE`)**: Enabled in `.env.staging` and disabled elsewhere. On `OperationalError`, the backend triggers `activationPolicy=ALWAYS` (debounced by a cooldown window) and returns `503` (`status: "waking_up"`). The frontend (`portal/src/api/client.ts`) polls `/api/ready` and retries automatically.
-- **Idle auto-stop (`scripts/staging_sql_idle_stopper.py`)**: Triggered on a scheduled interval by Cloud Scheduler; sets `activationPolicy=NEVER` when Staging Cloud SQL has remained `RUNNABLE` for at least the configured idle duration (`IDLE_MINUTES`) with zero Cloud Run requests in Cloud Monitoring over that window.
+- **Startup migrations (`src/api/startup_migrate.py`)**: On PostgreSQL, `create_app()` runs `alembic upgrade head` once per process under `pg_advisory_lock`, eliminating the need for a blocking pre-deploy Cloud Run migrate Job.
 
 ## Dedicated Portal Entra app (required for SSO)
 
