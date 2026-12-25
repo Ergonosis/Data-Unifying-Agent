@@ -54,3 +54,25 @@ def test_handles_sleeping_db_operational_error_gracefully(monkeypatch: pytest.Mo
 
     assert startup_migrate.run_startup_migrations(app) is False
     assert startup_migrate.is_migrations_applied() is False
+
+
+def test_retries_after_initial_operational_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    _reset_state()
+    app = Flask(__name__)
+    conn = MagicMock()
+    fake_db = MagicMock()
+    fake_db.engine.dialect.name = 'postgresql'
+    fake_db.engine.connect.side_effect = [
+        OperationalError('stmt', {}, Exception('connection refused')),
+        MagicMock(__enter__=MagicMock(return_value=conn), __exit__=MagicMock(return_value=False)),
+    ]
+    monkeypatch.setattr(startup_migrate, 'db', fake_db)
+    upgrade_mock = MagicMock()
+    monkeypatch.setattr(startup_migrate, 'upgrade', upgrade_mock)
+
+    assert startup_migrate.run_startup_migrations(app) is False
+    assert startup_migrate.is_migrations_applied() is False
+
+    assert startup_migrate.run_startup_migrations(app) is True
+    assert startup_migrate.is_migrations_applied() is True
+    upgrade_mock.assert_called_once()

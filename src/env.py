@@ -58,6 +58,7 @@ def get_stripe_keys(stripe_env: str | None) -> tuple[str | None, str | None, str
 
 @cache
 def _resolve_app_env() -> Literal['dev', 'staging', 'prod']:
+    """Require APP_ENV to be explicitly set; intentionally no default fallback."""
     app_env = (os.getenv('APP_ENV') or '').strip().lower()
     ALLOWED_APP_ENV_VALUES = {'dev', 'staging', 'prod'}
     if app_env not in ALLOWED_APP_ENV_VALUES:

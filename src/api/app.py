@@ -18,7 +18,7 @@ from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
 from src.api.request_origin import get_google_networks, get_request_ip, get_request_origin
-from src.api.startup_migrate import run_startup_migrations
+from src.api.startup_migrate import is_migrations_applied, run_startup_migrations
 from src.env import env_config
 from src.logger import logger
 
@@ -191,6 +191,13 @@ def create_app(config_class=Config):
 
     _register_portal_static(app)
     run_startup_migrations(app)
+
+    @app.before_request
+    def _ensure_startup_migrations():
+        if is_migrations_applied() or request.path == '/api/health':
+            return
+        run_startup_migrations(app)
+        return
 
     return app
 
