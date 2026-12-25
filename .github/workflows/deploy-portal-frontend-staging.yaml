@@ -1,8 +1,24 @@
 name: Deploy Extraction Portal (Frontend - Staging)
+
 on:
+  # push:
+  #   branches:
+  #     - staging
+  #   paths:
+  #     - 'portal/**'
+  #     - 'firebase.json'
+  #     - '.env'
+  #     - '.env.staging'
+  #     - '.github/workflows/deploy-portal-frontend-staging.yaml'
+  #     - '.github/workflows/_reusable-deploy-portal-frontend.yaml'
   workflow_dispatch:
+
 jobs:
-  placeholder:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Placeholder workflow registered on main; run against your feature branch."
+  deploy:
+    permissions:
+      contents: 'read' # Required to checkout the code
+      id-token: 'write' # Required to request the JWT / OIDC token
+    uses: ./.github/workflows/_reusable-deploy-portal-frontend.yaml
+    with:
+      app_env: staging
+    secrets: inherit

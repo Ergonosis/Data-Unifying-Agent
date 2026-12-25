@@ -14,17 +14,21 @@ Same-origin cookies work because Hosting rewrites `/api/**` to Cloud Run and the
 
 ## What is in git
 
-| Path                                                             | Role                                                         |
-| ---------------------------------------------------------------- | ------------------------------------------------------------ |
-| `infra/portal/Dockerfile`                                        | API-only Python/gunicorn image (no SPA)                      |
-| `infra/portal/cloudrun.yaml`                                     | Cloud Run Service spec (image digest patched by CI)          |
-| `firebase.json`                                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP |
-| `.github/workflows/deploy-portal-backend.yaml`                   | Build, deploy API (WIF) (migrate Job currently disabled)     |
-| `.github/workflows/deploy-portal-frontend.yaml`                  | Build SPA and deploy Hosting with an explicit project ID     |
-| `deploy/migrate-portal-database.sh` + `deploy/render-sql-job.py` | `flask db upgrade` as a Cloud Run Job (same image digest)    |
-| `deploy/build-portal-local.sh` / `.ps1`                          | Local `portal/dist` build (bun)                              |
+| Path                                             | Role                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `infra/portal/Dockerfile`                        | API-only Python/gunicorn image (no SPA)                                                 |
+| `infra/portal/cloudrun.yaml`                     | Cloud Run Service spec (image digest patched by CI)                                     |
+| `firebase.json`                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP                            |
+| `.github/workflows/deploy-portal-backend*.yaml`  | Build & deploy API via `_reusable-deploy-portal-backend.yaml` (Prod & Staging)          |
+| `.github/workflows/deploy-portal-frontend*.yaml` | Build SPA & deploy Hosting via `_reusable-deploy-portal-frontend.yaml` (Prod & Staging) |
+| `src/api/startup_migrate.py`                     | Concurrency-safe startup Alembic migrations (`pg_advisory_lock`)                        |
+| `deploy/build-portal-local.sh` / `.ps1`          | Local `portal/dist` build (bun)                                                         |
 
-`.env.dev` is the committed, non-secret source for `CLOUD_SQL_INSTANCE` and related deploy names used by workflows.
+`.env` holds shared non-secret defaults; `.env.staging` and `.env.prod` hold environment-specific runtime and deployment parameters used by workflows (`.env.dev` is local-only).
+
+## Startup migrations
+
+- **Startup migrations (`src/api/startup_migrate.py`)**: On PostgreSQL, `create_app()` runs `alembic upgrade head` once per process under `pg_advisory_lock`, eliminating the need for a blocking pre-deploy Cloud Run migrate Job.
 
 ## Dedicated Portal Entra app (required for SSO)
 
@@ -58,16 +62,6 @@ Acceptance: browser SSO, consent, optional tenant allowlist, and Graph connect s
 ## Release order
 
 Automated on `main` via GitHub Actions: (details omitted)
-
-Manual migrate (break-glass):
-
-Export `GCP_PROJECT_ID`, `REGION`, `CLOUD_SQL_INSTANCE`, `SERVICE_ACCOUNT`, and
-`IMAGE` (the API image with its immutable `@sha256:...` digest) before running.
-`JOB_NAME` is optional and defaults to `extraction-portal-migrate`.
-
-```bash
-bash deploy/migrate-portal-database.sh
-```
 
 ## Frontend (local)
 

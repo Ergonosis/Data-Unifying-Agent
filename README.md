@@ -27,20 +27,18 @@ Data-Extraction-Layer/
 └── migrations/                   # Flask-Migrate / Alembic migrations
 ```
 
-The tracked root `.env` contains shared non-secret settings. `.env.prod` holds
-production runtime settings; `.env.dev` holds local development settings and the
-GHA deployment parameters. Keep local credentials in the gitignored `.env.secret`.
-Configuration precedence is process environment, `.env.secret`, the selected
-scene file, then `.env`; missing files are skipped and existing values are never
-overwritten. Python requires `FLASK_ENV=production` or `FLASK_ENV=development`;
-this selects `.env.prod` or `.env.dev`, respectively. The API image sets
-`FLASK_ENV=production` and bundles only `.env` and `.env.prod`. Vite reads only the shared
-`.env`. GHA reads shared settings from `.env` and deployment parameters from
-`.env.dev`; the dev file is excluded from the API image. `GCP_PROJECT_ID` lives
+The tracked root `.env` contains shared non-secret defaults.
+`.env.dev` holds local development settings; `.env.staging` holds cloud staging settings
+and staging deploy configs; `.env.prod` holds cloud
+production settings and prod deploy configs. Keep local credentials in the gitignored `.env.secret`.
+Configuration precedence is process environment, `.env.secret`, `.env.<APP_ENV>`, then `.env`;
+missing files are skipped and existing values are never overwritten. Python requires
+`FLASK_ENV=production|development` and `APP_ENV=dev|staging|prod` (selecting `.env.<APP_ENV>`).
+The API image sets `FLASK_ENV=production` and bundles `.env`, `.env.staging`, and `.env.prod`
+(excluding `.env.dev`). Vite reads only the shared `.env`. GHA reads `.env` and `.env.<app_env>`. `GCP_PROJECT_ID` lives
 in the shared `.env`. Production secrets are injected into environment variables
 by the `secretKeyRef` bindings in `infra/portal/cloudrun.yaml`; application code
-does not call Secret Manager. The migration Job injects its three required secrets
-through `deploy/render-sql-job.py`. Stripe and SMTP secret bindings are configured
+does not call Secret Manager. Stripe and SMTP secret bindings are configured
 and have been tested. `STRIPE_ENABLED` controls Stripe integration. `STRIPE_ENV` independently selects
 `sandbox` in `.env.dev` or `production` in `.env.prod`; Secret Key, Webhook Secret,
 and Publishable Key are read from the matching `EXTRACTION_PORTAL_STRIPE_SANDBOX_*`
@@ -50,7 +48,7 @@ in ordinary environment configuration.
 `BILLING_EMAIL_ENABLED` controls SMTP email delivery.
 Set valid credentials in Secret Manager before enabling either feature.
 
-For local commands below, set `export FLASK_ENV=development` in your shell first.
+For local commands below, set `export FLASK_ENV=development APP_ENV=dev` in your shell first.
 Pytest sets `FLASK_ENV=development` itself before importing the application.
 
 ---

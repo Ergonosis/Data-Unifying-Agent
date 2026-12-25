@@ -1,17 +1,19 @@
+# Populate all placeholders at runtime!
+
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
-  name: extraction-portal
+  name: __CLOUD_RUN_SERVICE_PLACEHOLDER__
   annotations:
     run.googleapis.com/ingress: all
+    run.googleapis.com/minScale: '0'
+    run.googleapis.com/maxScale: '5'
 spec:
   template:
     metadata:
       annotations:
-        autoscaling.knative.dev/minScale: '0'
-        autoscaling.knative.dev/maxScale: '4'
-        run.googleapis.com/scaling-cpu-target: '0.8'
-        run.googleapis.com/scaling-concurrency-target: '0.8'
+        run.googleapis.com/scaling-cpu-target: '0.9'
+        run.googleapis.com/scaling-concurrency-target: '0.9'
         run.googleapis.com/network-interfaces: '[{"network":"default","subnetwork":"default"}]'
         run.googleapis.com/vpc-access-egress: private-ranges-only
         run.googleapis.com/container-dependencies: '{"api":["cloud-sql-proxy"]}'
@@ -19,16 +21,18 @@ spec:
         run.googleapis.com/execution-environment: gen2
         run.googleapis.com/startup-cpu-boost: 'true'
     spec:
-      serviceAccountName: extraction-portal-run@auspicious-silo-492102-j6.iam.gserviceaccount.com
+      serviceAccountName: __SERVICE_ACCOUNT_PLACEHOLDER__
       containerConcurrency: 32
       timeoutSeconds: 60
       containers:
         - name: api
-          image: __DOCKER_IMAGE_NAME_PLACEHOLDER__:latest # GitHub Actions replaces this placeholder with an actual value
+          image: __DOCKER_IMAGE_NAME_PLACEHOLDER__:latest
           ports:
             - name: http1
               containerPort: 8080
           env:
+            - name: APP_ENV
+              value: __APP_ENV_PLACEHOLDER__
             - name: EXTRACTION_PORTAL_FLASK_SECRET_KEY
               valueFrom:
                 secretKeyRef:
@@ -62,7 +66,7 @@ spec:
             - name: EXTRACTION_PORTAL_DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: EXTRACTION_PORTAL_DATABASE_URL
+                  name: __DATABASE_URL_SECRET_PLACEHOLDER__
                   key: latest
             - name: EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET
               valueFrom:
@@ -112,7 +116,7 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 5
         - name: cloud-sql-proxy
-          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.27.0
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2
           args:
             - --private-ip
             - --enable-builtin-metrics=false
@@ -120,7 +124,7 @@ spec:
             - --health-check
             - --http-address=0.0.0.0
             - --http-port=9090
-            - __CLOUD_SQL_INSTANCE_PLACEHOLDER__ # GitHub Actions replaces this placeholder with an actual value
+            - __CLOUD_SQL_INSTANCE_PLACEHOLDER__
           volumeMounts:
             - name: sql-socket
               mountPath: /cloudsql

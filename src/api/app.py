@@ -1,6 +1,5 @@
 """Flask application factory for the portal API."""
 
-import logging
 import os
 import sys
 import threading
@@ -19,10 +18,9 @@ from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
 from src.api.request_origin import get_google_networks, get_request_ip, get_request_origin
+from src.api.startup_migrate import is_migrations_applied, run_startup_migrations
 from src.env import env_config
-
-logger = logging.getLogger(__name__)
-_DEV_SECRET_DEFAULT = 'dev-only-change-me'
+from src.logger import logger
 
 
 def _assert_dev_login_safe(app: Flask) -> None:
@@ -46,7 +44,7 @@ def _assert_dev_login_safe(app: Flask) -> None:
             '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n'
         )
         print(banner, file=sys.stderr)
-        logger.warning('ENABLE_DEV_LOGIN is enabled (FLASK_ENV=%s) — local SSO bypass active', env or 'development')
+        logger.warning(f'ENABLE_DEV_LOGIN is enabled (FLASK_ENV={env}) — local SSO bypass active')
 
 
 def _assert_production_secrets(app: Flask) -> None:
@@ -59,7 +57,7 @@ def _assert_production_secrets(app: Flask) -> None:
     fernet = app.config.get('EXTRACTION_PORTAL_FERNET_KEY') or ''
 
     problems: list[str] = []
-    if not secret or secret == _DEV_SECRET_DEFAULT:
+    if not secret:
         problems.append('SECRET_KEY must be set to a non-default value')
     if not fernet:
         problems.append('EXTRACTION_PORTAL_FERNET_KEY must be set')
@@ -68,7 +66,7 @@ def _assert_production_secrets(app: Flask) -> None:
 
     if problems:
         detail = '; '.join(problems)
-        logger.critical('REFUSING TO START in production: %s', detail)
+        logger.critical(f'REFUSING TO START in production: {detail}', {'detail': detail})
         raise RuntimeError(f'Production security checks failed: {detail}')
 
 
@@ -110,8 +108,11 @@ def create_app(config_class=Config):
     def _bind_log_context():
         structlog.contextvars.clear_contextvars()
         log_context: dict[str, Any] = {
-            'route': request.url_rule.rule if request.url_rule is not None else None,
+            'route': request.url_rule.rule if request.url_rule else None,
+            'path': request.path,
             'user_id': session.get('user_id'),
+            'flask_env': env_config['FLASK_ENV'],
+            'app_env': env_config['APP_ENV'],
         }
         trace_header = request.headers.get('X-Cloud-Trace-Context') or ''
         trace_id = trace_header.split('/', 1)[0].split(';', 1)[0].strip()
@@ -163,26 +164,39 @@ def create_app(config_class=Config):
     @app.get('/api/health')
     @limiter.exempt
     def health():
-        return jsonify(
-            {
-                'status': 'ok',
-                # Surface so operators / the SPA can detect unsafe local bypass.
-                'dev_login_enabled': env_config['ENABLE_DEV_LOGIN'],
-                'flask_env': env_config['FLASK_ENV'],
-            }
-        )
+        return_value = {
+            'status': 'ok',
+            # Surface so operators / the SPA can detect unsafe local bypass.
+            'dev_login_enabled': env_config['ENABLE_DEV_LOGIN'],
+            'flask_env': env_config['FLASK_ENV'],
+            'app_env': env_config['APP_ENV'],
+        }
+        return jsonify(return_value)
 
     @app.get('/api/ready')
     @limiter.exempt
     def ready():
+        route_pattern = request.url_rule.rule if request.url_rule else None
         try:
+            logger.info(f'[{route_pattern}] Connecting to db {db.engine.url} ...')
             with db.engine.connect() as connection:
                 connection.execute(text('SELECT 1'))
-        except SQLAlchemyError:
+        except SQLAlchemyError as exc:
+            logger.warning(f'[{route_pattern}] Ready check failed (SQLAlchemyError): {type(exc).__name__}')
             return jsonify({'status': 'unavailable'}), 503
+
+        logger.info(f'[{route_pattern}] Ready check ok')
         return jsonify({'status': 'ok'})
 
     _register_portal_static(app)
+    run_startup_migrations(app)
+
+    @app.before_request
+    def _ensure_startup_migrations():
+        if is_migrations_applied() or request.path in {'/api/health', '/api/ready'}:
+            return
+        run_startup_migrations(app)
+        return
 
     return app
 
@@ -194,7 +208,7 @@ def _register_portal_static(app: Flask) -> None:
         return
     index_path = os.path.join(static_dir, 'index.html')
     if not os.path.isfile(index_path):
-        logger.warning('PORTAL_STATIC_DIR set but index.html missing: %s', static_dir)
+        logger.warning(f'PORTAL_STATIC_DIR set but index.html missing: {static_dir}')
         return
 
     @app.route('/', defaults={'path': ''})

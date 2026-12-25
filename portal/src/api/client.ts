@@ -1,8 +1,4 @@
-import axios, {
-  type AxiosError,
-  type AxiosInstance,
-  type InternalAxiosRequestConfig,
-} from 'axios'
+import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
 
 const MUTATING = new Set(['post', 'put', 'delete', 'patch'])
 
@@ -17,10 +13,7 @@ async function fetchCsrfToken(client: AxiosInstance): Promise<string> {
   return csrfToken
 }
 
-export async function ensureCsrfToken(
-  client: AxiosInstance = api,
-  force = false,
-): Promise<string> {
+export async function ensureCsrfToken(client: AxiosInstance = api, force = false): Promise<string> {
   if (!force && csrfToken) return csrfToken
   if (force) {
     csrfToken = null
@@ -54,12 +47,10 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
 })
 
 api.interceptors.response.use(
-  (response) => response,
+  response => response,
   async (error: AxiosError<{ error?: string }>) => {
     const config = error.config as RetryConfig | undefined
-    const isCsrf =
-      error.response?.status === 403 &&
-      (error.response.data?.error || '').toLowerCase().includes('csrf')
+    const isCsrf = error.response?.status === 403 && (error.response.data?.error || '').toLowerCase().includes('csrf')
 
     if (isCsrf && config && !config._csrfRetry) {
       config._csrfRetry = true

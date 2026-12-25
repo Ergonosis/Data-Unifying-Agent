@@ -7,7 +7,7 @@
   {
     "name": "keep-latest",
     "action": { "type": "Keep" },
-    "condition": { "tagState": "tagged", "tagPrefixes": ["latest"] }
+    "condition": { "tagState": "tagged", "tagPrefixes": ["latest", "staging", "buildcache"] }
   },
   { "name": "keep-recent-10", "action": { "type": "Keep" }, "mostRecentVersions": { "keepCount": 10 } }
 ]

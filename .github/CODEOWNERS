@@ -3,6 +3,7 @@
 
 # Directory owners
 /.github/         @jerryc05
+/.vscode/         @jerryc05
 /deploy/          @jerryc05 @antelda1
 /docs/            @jerryc05 @antelda1
 /infra/           @jerryc05

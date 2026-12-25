@@ -28,6 +28,7 @@ def test_app_factory_registers_shared_sessions_without_connecting_or_creating_ta
     monkeypatch.setattr(PortalSession.__table__, 'create', MagicMock(side_effect=AssertionError('No startup DDL')))
 
     class TestConfig(Config):
+        TESTING = True
         SECRET_KEY = 'test-only-secret'
         RATELIMIT_STORAGE_BACKEND = 'sqlalchemy'
         EXTRACTION_PORTAL_DATABASE_URL = 'postgresql+psycopg://test@localhost/test'
@@ -183,13 +184,7 @@ def test_production_accepts_valid_injected_secrets(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    'overrides',
-    [
-        {'SECRET_KEY': None},
-        {'SECRET_KEY': 'dev-only-change-me'},
-        {'EXTRACTION_PORTAL_FERNET_KEY': None},
-        {'SESSION_COOKIE_SECURE': False},
-    ],
+    'overrides', [{'SECRET_KEY': None}, {'EXTRACTION_PORTAL_FERNET_KEY': None}, {'SESSION_COOKIE_SECURE': False}]
 )
 def test_production_rejects_missing_or_weak_injected_secrets(overrides, monkeypatch):
     monkeypatch.setitem(env_config, 'FLASK_ENV', 'production')
