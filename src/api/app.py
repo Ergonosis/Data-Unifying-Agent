@@ -193,7 +193,7 @@ def create_app(config_class=Config):
 
     @app.before_request
     def _ensure_startup_migrations():
-        if is_migrations_applied() or request.path == '/api/health':
+        if is_migrations_applied() or request.path in {'/api/health', '/api/ready'}:
             return
         run_startup_migrations(app)
         return
