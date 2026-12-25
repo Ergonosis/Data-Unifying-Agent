@@ -1,6 +1,7 @@
 """Start and monitor the shared unification/auditing workflow."""
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
+import json
 from enum import StrEnum
 from http import HTTPMethod, HTTPStatus
 from typing import Any, Literal, overload
@@ -107,6 +108,11 @@ def _erg_full_pipeline_handler(method: HTTPMethod, execution_id: UUID | None = N
                 body = {  # Only for auditing
                     'labels': {'portal-user': curr_user, 'portal-organization': curr_org}
                 }
+                from src.api.db_layout import uses_ergonosis_layout
+
+                if uses_ergonosis_layout():
+                    # New-stack jobs require an explicit organization_id; current /portal workflow stays unchanged.
+                    body['argument'] = json.dumps({'organization_id': int(curr_org)})
             response = client.request(method, url, json=body, timeout=5)
             response.raise_for_status()
             summary = _execution_summary(response.json())

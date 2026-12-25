@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+from src.api.db_layout import core_table_args, extraction_table_args, integrations_fk, org_fk, users_fk
 from src.api.extensions import db
 
 
@@ -13,7 +14,7 @@ class PortalSession(db.Model):
     """Flask-Session's schema, registered once; Alembic owns table creation."""
 
     __tablename__ = 'sessions'
-    __table_args__ = (db.Index('ix_sessions_expiry', 'expiry'),)
+    __table_args__ = extraction_table_args(db.Index('ix_sessions_expiry', 'expiry'))
 
     id = db.Column(db.Integer, primary_key=True)
     session_id = db.Column(db.String(255), unique=True)
@@ -25,7 +26,7 @@ class SessionRevocation(db.Model):
     """Tombstone so a stale request cannot recreate a logged-out SID."""
 
     __tablename__ = 'session_revocations'
-    __table_args__ = (db.Index('ix_session_revocations_expires_at', 'expires_at'),)
+    __table_args__ = extraction_table_args(db.Index('ix_session_revocations_expires_at', 'expires_at'))
 
     store_id = db.Column(db.String(255), primary_key=True)
     revoked_at = db.Column(db.DateTime, nullable=False)
@@ -34,7 +35,7 @@ class SessionRevocation(db.Model):
 
 class RateLimitBucket(db.Model):
     __tablename__ = 'rate_limit_buckets'
-    __table_args__ = (db.Index('ix_rate_limit_buckets_expires_at', 'expires_at'),)
+    __table_args__ = extraction_table_args(db.Index('ix_rate_limit_buckets_expires_at', 'expires_at'))
 
     key = db.Column(db.String(255), primary_key=True)
     count = db.Column(db.Integer, nullable=False)
@@ -43,6 +44,7 @@ class RateLimitBucket(db.Model):
 
 class Organization(db.Model):
     __tablename__ = 'organizations'
+    __table_args__ = core_table_args()
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(255), nullable=False)
@@ -55,10 +57,10 @@ class Organization(db.Model):
 
 class User(db.Model):
     __tablename__ = 'users'
-    __table_args__ = (db.UniqueConstraint('organization_id', 'ms_oid', name='uq_users_org_ms_oid'),)
+    __table_args__ = extraction_table_args(db.UniqueConstraint('organization_id', 'ms_oid', name='uq_users_org_ms_oid'))
 
     id = db.Column(db.Integer, primary_key=True)
-    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, index=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey(org_fk()), nullable=False, index=True)
     email = db.Column(db.String(320), nullable=False)
     display_name = db.Column(db.String(255), nullable=False)
     ms_oid = db.Column(db.String(36), nullable=False)
@@ -71,7 +73,7 @@ class User(db.Model):
 
 class Integration(db.Model):
     __tablename__ = 'integrations'
-    __table_args__ = (
+    __table_args__ = extraction_table_args(
         db.UniqueConstraint('user_id', 'provider', name='uq_integrations_user_provider'),
         db.CheckConstraint("provider IN ('plaid', 'msgraph')", name='ck_integrations_provider'),
         db.CheckConstraint(
@@ -81,8 +83,8 @@ class Integration(db.Model):
     )
 
     id = db.Column(db.Integer, primary_key=True)
-    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, index=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey(org_fk()), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey(users_fk()), nullable=False, index=True)
     provider = db.Column(db.String(32), nullable=False)
     status = db.Column(db.String(32), nullable=False, default='not_connected')
     connected_account = db.Column(db.String(255), nullable=True)
@@ -104,9 +106,10 @@ class Integration(db.Model):
 
 class PlaidCredential(db.Model):
     __tablename__ = 'plaid_credentials'
+    __table_args__ = extraction_table_args()
 
     id = db.Column(db.Integer, primary_key=True)
-    integration_id = db.Column(db.Integer, db.ForeignKey('integrations.id'), nullable=False, unique=True)
+    integration_id = db.Column(db.Integer, db.ForeignKey(integrations_fk()), nullable=False, unique=True)
     access_token_enc = db.Column(db.LargeBinary, nullable=False)
     item_id = db.Column(db.String(255), nullable=False)
     institution_name = db.Column(db.String(255), nullable=True)
@@ -116,9 +119,10 @@ class PlaidCredential(db.Model):
 
 class MsGraphCredential(db.Model):
     __tablename__ = 'ms_graph_credentials'
+    __table_args__ = extraction_table_args()
 
     id = db.Column(db.Integer, primary_key=True)
-    integration_id = db.Column(db.Integer, db.ForeignKey('integrations.id'), nullable=False, unique=True)
+    integration_id = db.Column(db.Integer, db.ForeignKey(integrations_fk()), nullable=False, unique=True)
     access_token_enc = db.Column(db.LargeBinary, nullable=False)
     refresh_token_enc = db.Column(db.LargeBinary, nullable=False)
     token_expiry = db.Column(db.DateTime(timezone=True), nullable=True)
@@ -129,9 +133,10 @@ class MsGraphCredential(db.Model):
 
 class MsGraphPermission(db.Model):
     __tablename__ = 'ms_graph_permissions'
+    __table_args__ = extraction_table_args()
 
     id = db.Column(db.Integer, primary_key=True)
-    integration_id = db.Column(db.Integer, db.ForeignKey('integrations.id'), nullable=False, index=True)
+    integration_id = db.Column(db.Integer, db.ForeignKey(integrations_fk()), nullable=False, index=True)
     scope = db.Column(db.String(128), nullable=False)
     is_active = db.Column(db.Boolean, nullable=False, default=False)
     granted_at = db.Column(db.DateTime(timezone=True), nullable=True)

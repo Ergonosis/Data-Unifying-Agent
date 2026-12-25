@@ -9,11 +9,12 @@ from typing import Any
 import structlog
 from flask import Flask, jsonify, request, send_from_directory, session
 from flask_cors import CORS
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 from src.api.config import Config
+from src.api.db_layout import uses_ergonosis_layout
 from src.api.extensions import db, migrate
 from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
@@ -92,6 +93,22 @@ def _register_error_handlers(app: Flask) -> None:
         return jsonify({'error': 'Internal server error'}), 500
 
 
+def _configure_search_path(app: Flask) -> None:
+    """Keep new-stack SQL on extraction/core while the intact portal stays on public."""
+
+    with app.app_context():
+        engine = db.engine
+
+        @event.listens_for(engine, 'connect')
+        def _set_search_path(dbapi_connection, _connection_record):
+            url = str(app.config.get('SQLALCHEMY_DATABASE_URI') or '')
+            if not uses_ergonosis_layout(url):
+                return
+            cursor = dbapi_connection.cursor()
+            cursor.execute('SET search_path TO extraction, core, public')
+            cursor.close()
+
+
 def create_app(config_class=Config):
     """Create and configure the Flask application."""
     app = Flask(__name__)
@@ -131,6 +148,7 @@ def create_app(config_class=Config):
 
     db.init_app(app)
     migrate.init_app(app, db)
+    _configure_search_path(app)
 
     # Register models before Alembic reads SQLAlchemy metadata.
     from src.api import models  # noqa: F401
