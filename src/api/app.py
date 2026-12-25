@@ -66,7 +66,7 @@ def _assert_production_secrets(app: Flask) -> None:
 
     if problems:
         detail = '; '.join(problems)
-        logger.critical(f'REFUSING TO START in production: {detail}', detail)
+        logger.critical(f'REFUSING TO START in production: {detail}', {'detail': detail})
         raise RuntimeError(f'Production security checks failed: {detail}')
 
 
@@ -171,7 +171,6 @@ def create_app(config_class=Config):
             'flask_env': env_config['FLASK_ENV'],
             'app_env': env_config['APP_ENV'],
         }
-        logger.info('Health check ok!', return_value)
         return jsonify(return_value)
 
     @app.get('/api/ready')
